@@ -2591,61 +2591,6 @@ function hurt(delta,x,z){
  }
  if(p.hp<25&&!p.warned){p.warned=true;tag('CRITICAL DAMAGE',1.15)}
 }
-// Dynamic bicycle model, metres and seconds. Axle slip makes lateral force,
-// with load transfer, longitudinal demand, rear handbrake and road camber.
-function driveAxles(p,dt,brake,drift){
- const u=p.v,v=p.lateral,speed=abs(u),r=p.yaw+p.spin;
- const front=1.34,rear=1.43,L=front+rear;
- const slope=gradeAlong(p.a),bank=gradeAlong(p.a-PI/2);
- let drive=0;
- if(brake){
-  if(u>1){drive=-min(u/dt,20);p.reverseWait=.22}
-  else if(p.reverseWait>0){p.reverseWait-=dt;drive=clamp(-u/dt,-20,20)}
-  else drive=clamp((-12-u)*3,-8,8)
- }else if(thrust){
-  p.reverseWait=.18;
-  drive=u<0?16:boost?18.6:11.7-.079*speed;
-  drive*=1-.21*clamp(p.damage)-.27*clamp(shifter/.125);
-  if(!boost)drive*=1-.77*abs(p.steer)*smooth(speed,21,42);
-  drive*=1-smooth(u,boost?64:50,boost?71:56)
- }
- const drag=.0021*u*speed+.35*clamp(u,-1,1);
- if(drift)drive-=clamp(u,-1,1)*(slip?8:14);
- if(p.wallDrag>0&&u>6)drive=min(drive,-4.5);
- const ax=drive-drag-9.81*slope;
- const load=clamp(rear/L-p.ax*.0049,.4,.65);
- const steerMax=.036+.529/(1+(speed/11.3)**2);
- const steer=p.steer*steerMax*(slip?1.19:1);
- const grip=22.4*(1-.34*p.shunt);
- const fyMax=grip*load*sqrt(1-clamp(abs(drive)*.029,0,.85)**2);
- const ryMax=grip*(1-load)*(slip?.53:1)*sqrt(1-clamp(abs(drive)*.027,0,.83)**2);
- const uf=max(5,speed);
- const af=Math.atan((v-front*r)/uf)+steer*clamp(u/uf,-1,1);
- const ar=Math.atan((v+rear*r)/uf);
- const F=-fyMax*Math.tanh(108*af/fyMax);
- const R=-ryMax*Math.tanh(136*ar/ryMax);
- const blend=smooth(speed,4,10);
- const yawAccel=(-front*F+rear*R)/2.28;
- let yaw=lerp(p.yaw,clamp(u*Math.tan(steer)/L,-1.8,1.8),1-Math.exp(-dt*12));
- yaw=lerp(yaw,p.yaw+dt*(yawAccel-.36*p.yaw),blend);
- if(!p.steer&&!slip)yaw*=Math.exp(-dt*2.7);
- const ceiling=slip?1.98:min(2,21.6/max(4,speed));
- p.yaw=clamp(yaw,-ceiling,ceiling);
- const vy=F*Math.cos(steer)+R-9.81*bank;
- const vx=ax+F*Math.sin(steer)-abs(F)*.087;
- p.ax=lerp(p.ax,vx,1-Math.exp(-dt*7));
- // Integrate forces in the old basis before changing orientation. Steering
- // cannot add speed by repeatedly rotating the velocity vector.
- const fx=p.fx,fz=p.fz,rx=p.rx,rz=p.rz;
- p.vx+=(vx*fx+vy*rx)*dt;p.vz+=(vx*fz+vy*rz)*dt;
- p.a+=dt*(p.yaw+p.spin);
- localMotion(p);
- let lat=lerp(lerp(p.lateral,-p.yaw*rear,1-Math.exp(-dt*14)),p.lateral,blend);
- if(abs(p.steer)<.06&&!slip)lat*=Math.exp(-dt*2);
- updateVelocity(p,clamp(p.v,-16,74),clamp(lat,-31,31));
- p.lateral=lat
-}
-
 function edgeContact(v){
  if(v===player)return heroEdge(v);
  const playerHit=v===player;
@@ -2685,15 +2630,35 @@ function playerInput(dt){
  boost=held('nitro')&&p.nos>.002&&p.v>-.5&&!brake&&p.delay<=0;
  if(boost)p.nos=max(0,p.nos-dt*.285);else if(!held('nitro'))p.nos=min(1,p.nos+dt*(slip?.079:.034));
  if(!was&&boost)shake=.23;
- braking=brake||drift;p.steer=approach(p.steer,steer,dt*(steer?5.8:9.8));
+ braking=brake||drift;p.steer=approach(p.steer,steer,dt*(steer?7.1:18));
  p.delay=max(0,p.delay-dt);p.wallDrag=max(0,(p.wallDrag||0)-dt);
  const speed=abs(p.v);
  slip=!p.air&&drift&&speed>8&&abs(p.steer)>.19;
  thrust=!brake&&p.delay<=0;
- if(!p.air)driveAxles(p,dt,brake,drift);
- else{p.a+=p.spin*dt*.46;p.yaw*=Math.exp(-dt*4)}
- p.flash=max(0,p.flash-dt);
- if(p.hp<35)updateSmoke(p,dt);
+ if(!p.air){
+ let vel=p.v;
+ if(brake){
+ if(p.v>1){vel=approach(p.v,0,dt*32);p.reverseWait=.18}
+ else if(p.reverseWait>0){p.reverseWait-=dt;vel=approach(p.v,0,dt*29)}
+ else vel=approach(p.v,-13,dt*12)
+ }else if(thrust){
+ p.reverseWait=.13;const accel=vel<0?24:boost?28:16.25-.161*speed;
+ vel=approach(vel,boost?71:54,dt*(vel>54&&!boost?12:accel));
+ }else vel=approach(vel,0,dt*3);
+ if(p.wallDrag>0&&vel>19)vel=approach(vel,19,dt*38);
+ if(drift)vel=approach(vel,0,dt*(slip?17:25));
+ if(speed>31&&steer&&!(boost||brake))vel=approach(vel,31,dt*(drift?19:12)*abs(p.steer));
+ const maxYaw=(drift?2.51:1.87-.69*smooth(speed,19,63))*clamp(speed/7,.23,1);
+ let yaw=p.steer*maxYaw*(p.v<-.44?-1:1);
+ // Only the driver's input sets the steering angle. Contact impulses add spin.
+ p.yaw=lerp(p.yaw,yaw,1-Math.exp(-dt*(steer?15:26)));
+ p.a+=(p.yaw+p.spin)*dt;
+ let lat=p.lateral+vel*dt*(p.yaw+p.spin);
+ const grip=(slip?3.32:brake?7.2:12.8)*(1-.65*p.shunt);
+ lat*=Math.exp(-dt*grip);lat=clamp(lat,-30,30);
+ if(slip)vel*=1-.093*dt;
+ chassisAxes(p);updateVelocity(p,clamp(vel,-17,74),lat);
+ }else p.a+=p.spin*dt*.46;
  p.course=heading(p.vx,p.vz);kms+=hypot(p.vx,p.vz)*dt*.001;
  if(p.v<0)p.course+=PI;
  if((slip||abs(p.lateral)>7||brake&&p.v>11)&&!p.air){
@@ -2723,7 +2688,7 @@ function jumpsAndLanding(dt){
 }
 function smooth(v,a,b){const x=clamp((v-a)/(b-a));return x*x*(3-2*x)}
 function advance(v,dt){
- v.spin*=Math.exp(-dt*(v===player?3.75:2.17));v.shunt=max(0,v.shunt-dt*1.72);v.clipped-=dt;
+ v.spin*=Math.exp(-dt*(v===player?4.2:2.17));v.shunt=max(0,v.shunt-dt*1.72);v.clipped-=dt;
  v.x+=v.vx*dt;v.z+=v.vz*dt;edgeContact(v);
  if(!Number.isFinite(v.x+v.z)||!nearest(v.x,v.z)){
  const p=v.safe||sample(edge('EN'),100);v.x=p.x;v.z=p.z;v.vx=v.vz=v.spin=0;v.a=p.a
@@ -3071,7 +3036,14 @@ function radioContact(seen,dt){
 function step(dt){
  if(mode!=='play')return;
  frameCount++;time+=dt;impact=max(0,impact-dt*2.75);shake=max(0,shake-dt*2.4);bannerTimer-=dt;heatTime+=dt;grind-=dt;passNoise=max(0,passNoise-3.1*dt);
- localMotion(player);playerInput(dt);advance(player,dt);jumpsAndLanding(dt);
+ localMotion(player);
+ const previousSpeed=player.v;
+ playerInput(dt);
+ // Only the visual suspension reads acceleration. It cannot alter steering or grip.
+ player.ax=lerp(player.ax,(player.v-previousSpeed)/dt,1-Math.exp(-dt*7));
+ player.flash=max(0,player.flash-dt);
+ if(player.hp<35)updateSmoke(player,dt);
+ advance(player,dt);jumpsAndLanding(dt);
  patrolDirector();maintainFlow();chaosStep(dt);
  active.length=0;active.push(player);distCop=999;let seen=false;
  gateHit(player);
@@ -3124,6 +3096,8 @@ function step(dt){
  tickChase(dt);
  night=lerp(night,boost?1:0,dt*7.7);
  pace=lerp(pace,smooth(abs(player.v),11,62),dt*4.2);
+ // Integrate distance instead of multiplying total game time by a changing speed.
+ chase.streakPhase=(chase.streakPhase+dt*(1.21+1.2462*pace+1.45*night))%1;
  turnLean=lerp(turnLean,clamp(player.yaw*.44,-1,1),dt*5);
  shockX*=Math.exp(-dt*8);shockZ*=Math.exp(-dt*8);
  roll=lerp(roll,clamp(-turnLean*.052+shockX*.053,-.064,.064),dt*12);
@@ -3291,9 +3265,9 @@ function localScreen(v,x,y,z){
 }
 // Vary speed feedback within a bounded lens. Follow the actual direction of
 // travel through slip, without looking at a different street over the verge.
-const chase={yawRate:0,grade:0,lift:0,drawback:1};
+const chase={yawRate:0,grade:0,lift:0,drawback:1,streakPhase:0};
 function initChase(){
- Object.assign(chase,{yawRate:0,grade:gradeAlong(player.a),lift:0,drawback:1})
+ Object.assign(chase,{yawRate:0,grade:gradeAlong(player.a),lift:0,drawback:1,streakPhase:0})
 }
 function gradeAlong(a){
  const x=sin(a)*3,z=cos(a)*3;
@@ -3317,13 +3291,18 @@ function tickChase(dt){
 function chaseCamera(){
  const p=player,mirror=showMirror=held('mirror'),a=camAngle+(mirror?PI:0),s=sin(a),c=cos(a);
  const aspect=W/H,angle=clamp(aspect,1.42,2.6);
- const fov=min(50.5+pace*4.2+night*2.3,2*Math.atan(Math.tan((91+pace*5+night*3)*PI/360)/angle)*180/PI);
- const lens=Math.tan(fov*PI/360),d=(2.19+3.12/lens)*chase.drawback+.33*night+.18*shockZ;
+ // Keep corner framing at the cruising lens. NOS opens the lens without
+ // the follow distance moving in to cancel the effect on wide screens.
+ const baseFov=min(50.5+pace*4.2,2*Math.atan(Math.tan((91+pace*5)*PI/360)/angle)*180/PI);
+ const wideLimit=2*Math.atan(Math.tan(105*PI/360)/angle)*180/PI;
+ const fov=baseFov+night*min(7.6,wideLimit-baseFov);
+ const lens=Math.tan(fov*PI/360);
+ const d=(2.19+3.12/Math.tan(baseFov*PI/360)+.30*night)*chase.drawback+.18*shockZ;
  const lean=.14*turnLean+.115*shockX;
  const jitter=.064*shake;
  const X=p.x+s*d+c*lean+jitter*sin(age*94),Z=p.z+c*d-s*lean;
  const h=altitude(p.x,p.z),grade=chase.grade*(mirror?-1:1);
- const base=3.18-.21*pace-.055*night+chase.lift+.73*camLift;
+ const base=3.18-.21*pace-.13*night+chase.lift+.73*camLift;
  const y=max(h+base-grade*d,altitude(X,Z)+1.35)+jitter*cos(107*age);
  // Keep the car's screen position stable even while cresting hills.
  const pitch=Math.atan2(y-h-.62-.8*camLift,d)-Math.atan(lens*.305);
@@ -3418,10 +3397,10 @@ function drawFX(home){
  const energy=pace*.93+night*.8;
  k.save();k.lineCap='round';
  for(let i=0;i<66;i++){
-  let a=i*2.39996,t=(age*(1.21+energy*1.34)+i*.817)%1,len=.33+t*t*.35;
+  let a=i*2.39996,t=(chase.streakPhase+i*.817)%1,len=.33+t*t*.35;
   let dx=cos(a),dy=sin(a);
   if(dy<-.42||abs(dx)<.43)continue;
-  let x=dx*W,y=dy*H,stretch=(.015+.058*energy)*(.31+t);
+  let x=dx*W,y=dy*H,stretch=(.015+.058*energy+.027*night)*(.31+t);
   k.strokeStyle='rgba(209,239,255,'+clamp((len-.3)*energy*2.28,0,.66)+')';k.lineWidth=scale*(.92+(i%4)*.42);
   k.beginPath();k.moveTo(W*.5+x*len,H*.365+y*len);k.lineTo(W*.5+x*(len+stretch),H*.365+y*(len+stretch));k.stroke()
  }
