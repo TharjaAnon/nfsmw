@@ -81,7 +81,9 @@ h1{margin:1.5vh 0;font:1000 italic clamp(32px,10 * var(--u),140px)/1 'Arial Blac
 #inputs *{touch-action:none}
 .zone{bottom:var(--band);height:auto}
 .zone svg{top:66%}
-#nitro{bottom:calc(var(--band) + 2vh);border-radius:18%;background:#072636d9}
+#nitro{bottom:auto;top:max(3.8vh,env(safe-area-inset-top));left:max(calc(18.6 * var(--u) + 2vw),calc(env(safe-area-inset-left) + 16.2 * var(--u)));border-radius:20%;background:#072636ef;box-shadow:0 3px 6px #0005,inset 0 0 12px #4be9ff29}
+#nitro.on{color:#052236;background:#55e9ff;box-shadow:0 0 15px #3ddfff91}
+@media(max-width:590px){#nitro{left:19.6vw;width:44px;height:44px}}
 #brake{position:absolute;bottom:0;left:0;width:100%;height:var(--band);border:0;border-radius:0;box-shadow:inset 0 1px #ffffff4f;background:linear-gradient(180deg,#08101c8c,#060d19e8);color:#fff;display:grid;grid-template-columns:1fr auto 1fr;padding:0 max(3vw,env(safe-area-inset-right),env(safe-area-inset-left)) env(safe-area-inset-bottom);font:900 italic clamp(13px,3.85vh,31px) Arial,sans-serif}
 #brake *{pointer-events:none}
 #brake:before{position:absolute;content:"";height:2px;top:0;left:0;right:0;background:linear-gradient(90deg,transparent 1%,#ff8d7466 25%,#ff9877 46%,#ff9877 54%,#ff8d7466 75%,transparent 99%)}
@@ -925,7 +927,7 @@ function held(n){
  if(n==='left'||n==='right')return (swipe||steering)===n;
  if(n==='brake')return keys.has('brake')||(foot&&!handbrake);
  if(n==='drift')return keys.has('drift')||handbrake;
- if(n==='nitro'&&foot)return false;
+ if(n==='nitro'&&foot&&!handbrake)return false;
  if(keys.has(n))return true;
  for(const v of touches.values())if(v===n)return true;
  return false
@@ -2583,6 +2585,49 @@ function collidePair(a,b){
  const v=i<2?a:b,x=i%2?v.rx:v.fx,z=i%2?v.rz:v.fz,q=x*dx+z*dz,d=interval(a,x,z)+interval(b,x,z)-abs(q);
  if(d<=0)return false;if(d<depth){depth=d;nx=q<0?-x:x;nz=q<0?-z:z}
  }
+ // The patrol behind yields on incidental contact. Rotating the driver's
+ // velocity or disabling throttle here makes it impossible to steer away.
+ if(a===player&&b.cop&&!b.wreck&&!b.block&&mode==='play'&&a.v>=0){
+  const tail=-dx*a.fx-dz*a.fz,side=dx*a.rx+dz*a.rz;
+  const following=a.fx*b.fx+a.fz*b.fz;
+  if(tail>2.55&&following>.38&&abs(side)<3.6){
+   const n=nx*a.fx+nz*a.fz,closing=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz;
+   const amount=max(0,closing)+.09;
+   b.x+=nx*(depth+.015);b.z+=nz*(depth+.015);
+   b.vx+=nx*amount;b.vz+=nz*amount;
+   if(n<-.45){
+    const extra=max(0,b.vx*a.fx+b.vz*a.fz-max(0,a.v-2.1));
+    b.vx-=a.fx*extra;b.vz-=a.fz*extra
+   }
+   b.spin*=.85;b.brk=true;b.tick=0;b.attack=0;
+   if(closing>12&&time>=b.nextRear){
+    b.nextRear=time+.65;hitSound(.18);burst(b.x+b.fx*b.length,.42,b.z+b.fz*b.length,4,'spark')
+   }
+   return true
+  }
+  // With two cars going the same way, turn a door strike into a short
+  // lateral shove. Retain steering input and release before a second hit.
+  if(abs(tail)<=2.65&&following>.81&&abs(nx*a.fx+nz*a.fz)<.55&&abs(a.v-b.v)<16){
+   const sign=side<0?-1:1;
+   const closing=max(0,((a.vx-b.vx)*a.rx+(a.vz-b.vz)*a.rz)*sign);
+   const committed=b.attack>time&&b.wing===sign;
+   const tx=a.rx*sign,tz=a.rz*sign;
+   const separate=(depth+.012)/max(.72,nx*tx+nz*tz);
+   b.x+=tx*separate;b.z+=tz*separate;
+   const push=committed?clamp(1.65+closing*.49,2.45,5):b.clearUntil>time?0:min(closing*.26,1.24);
+   const scrub=committed?min(a.v,2.65+.17*closing):0;
+   a.vx-=tx*push+a.fx*scrub;a.vz-=tz*push+a.fz*scrub;
+   b.vx+=tx*(max(0,closing-push)+1.7);b.vz+=tz*(max(0,closing-push)+1.7);
+   if(committed||closing>3.8&&b.clearUntil<=time){
+    const x=a.x+tx*a.width,z=a.z+tz*a.width;
+    burst(x,.5,z,7,'spark');hitSound(.28);shockX=.21*sign;shake=max(shake,.105);
+    if(committed)hurt(5.9+min(3,closing*.47),x,z)
+   }
+   if(b.clearUntil<=time||committed)peelOff(b);
+   return true
+  }
+ }
+
  const {x,z}=patch(a,b),hero=a===player,ram=hero&&a.v>15&&a.fx*nx+a.fz*nz>.47;
  let ia=a.inv,ib=b.inv;
  const arm=(v,X,Z)=>(z-v.z)*X-(x-v.x)*Z;
@@ -2725,31 +2770,38 @@ function playerInput(dt){
  braking=brake||drift;p.steer=approach(p.steer,steer,dt*(steer?7.1:18));
  p.delay=max(0,p.delay-dt);p.wallDrag=max(0,(p.wallDrag||0)-dt);
  const speed=abs(p.v);
- slip=!p.air&&drift&&speed>8&&abs(p.steer)>.19;
+ const leanIn=!p.air&&drift&&!brake&&steer?smooth(speed,6,12):0;
+ p.slide=approach(p.slide,leanIn,dt*(leanIn>p.slide?9.2:5.6));
+ p.brakeLoad=brake?min(1,p.brakeLoad+dt*11):0;
+ const mixSlide=p.slide*p.slide*(3-2*p.slide);
+ slip=!p.air&&mixSlide>.085&&speed>7&&abs(p.steer)>.10;
  thrust=!brake&&p.delay<=0;
  if(!p.air){
  let vel=p.v;
  if(brake){
- if(p.v>1){vel=approach(p.v,0,dt*32);p.reverseWait=.18}
+ if(p.v>1){vel=approach(p.v,0,dt*(11+21*p.brakeLoad));p.reverseWait=.18}
  else if(p.reverseWait>0){p.reverseWait-=dt;vel=approach(p.v,0,dt*29)}
  else vel=approach(p.v,-13,dt*12)
  }else if(thrust){
- p.reverseWait=.13;const accel=vel<0?24:boost?28:16.25-.161*speed;
- vel=approach(vel,boost?71:54,dt*(vel>54&&!boost?12:accel));
+ p.reverseWait=.13;const accel=vel<0?24:boost?32.5:18.95-.162*speed;
+ vel=approach(vel,boost?77:59,dt*(vel>59&&!boost?10:accel));
  }else vel=approach(vel,0,dt*3);
  if(p.wallDrag>0&&vel>19)vel=approach(vel,19,dt*38);
- if(drift)vel=approach(vel,0,dt*(slip?17:25));
- if(speed>31&&steer&&!(boost||brake))vel=approach(vel,31,dt*(drift?19:12)*abs(p.steer));
- const maxYaw=(drift?2.51:1.87-.69*smooth(speed,19,63))*clamp(speed/7,.23,1);
+ // Blend into one cornering loss instead of stacking drift drag, steering drag and friction.
+ if(!brake&&!boost){
+  const turnCost=vel>33?10.6*abs(p.steer):0;
+  const driftCost=13.6+speed*.117;
+  vel=approach(vel,0,dt*lerp(turnCost,driftCost,mixSlide))
+ }
+ const maxYaw=lerp(1.87-.69*smooth(speed,19,63),2.51,mixSlide)*clamp(speed/7,.23,1);
  let yaw=p.steer*maxYaw*(p.v<-.44?-1:1);
  // Only the driver's input sets the steering angle. Contact impulses add spin.
  p.yaw=lerp(p.yaw,yaw,1-Math.exp(-dt*(steer?15:26)));
  p.a+=(p.yaw+p.spin)*dt;
  let lat=p.lateral+vel*dt*(p.yaw+p.spin);
- const grip=(slip?3.32:brake?7.2:12.8)*(1-.65*p.shunt);
+ const grip=lerp(brake?7.2:12.8,3.68,mixSlide)*(1-.65*p.shunt);
  lat*=Math.exp(-dt*grip);lat=clamp(lat,-30,30);
- if(slip)vel*=1-.093*dt;
- chassisAxes(p);updateVelocity(p,clamp(vel,-17,74),lat);
+ chassisAxes(p);updateVelocity(p,clamp(vel,-17,80),lat);
  }else p.a+=p.spin*dt*.46;
  p.course=heading(p.vx,p.vz);kms+=hypot(p.vx,p.vz)*dt*.001;
  if(p.v<0)p.course+=PI;
@@ -2789,7 +2841,7 @@ function advance(v,dt){
 }
 
 function spawnCop(c,x,z,a,v=20,block=false){
- chassis(c,x,z,a,v);Object.assign(c,{block,wait:0,target:null,tick:0,plan:null,safe:{x,z,a},los:true,probe:0,patrol:0})
+ chassis(c,x,z,a,v);Object.assign(c,{wing:0,attack:0,nextRear:0,clearUntil:0,nextHit:time+1.05,block,wait:0,target:null,tick:0,plan:null,safe:{x,z,a},los:true,probe:0,patrol:0})
 }
 function populate(){
  const e=startRoad||edge('EN');
@@ -2870,7 +2922,7 @@ function reset(){
  const e=startRoad||edge('EN'),start=sample(e,startAlong,min(3.15,e.w*.31));
  player.model=heroCar;chassis(player,start.x,start.z,start.a,13);localMotion(player);
  Object.assign(player,{hp:survival?100:null,ax:0,flash:0,warned:false,hitAt:-10,hitCost:0,center:.69});
- Object.assign(player,{y:0,vy:0,steer:0,course:start.a,nos:1,delay:0,air:false,noRamp:0,safe:start,reverseWait:.14});
+ Object.assign(player,{y:0,vy:0,steer:0,slide:0,brakeLoad:0,course:start.a,nos:1,delay:0,air:false,noRamp:0,safe:start,reverseWait:.14});
  time=score=kms=lost=caught=impact=camLift=shake=bannerTimer=heatTime=takedowns=slipTime=0;
  roll=pitchLoad=shockX=shockZ=pace=grind=shifter=gearTimer=passNoise=frameCount=turnLean=0;gear=2;thrust=true;
  boost=braking=slip=showMirror=moved=false;night=0;distCop=24;lastSpot={x:start.x,z:start.z};blockAt=11;heat=1;
@@ -2892,12 +2944,12 @@ function chooseLane(v){
  }
  v.link=pick(pool)
 }
-function driveToward(v,x,z,want,dt){
+function driveToward(v,x,z,want,dt,parallel=false){
  let a=wrap(heading(x-v.x,z-v.z)-v.a),cop=v.cop;
  if(v.back>0){v.back-=dt;want=-8;a=-a}
  else if(v.v<2&&want>6){v.stuck+=dt;if(v.stuck>1.06){v.stuck=0;v.back=.63}}
  else v.stuck=0;
- let vgoal=want>0?want*clamp((cop?1.14:1.06)-abs(a)*(cop?.58:.67),.17,1):want;
+ let vgoal=parallel?want:want>0?want*clamp((cop?1.14:1.06)-abs(a)*(cop?.58:.67),.17,1):want;
  if(v.damage>.48)vgoal*=1-(v.damage-.48)*(cop?.18:.51);
  const grip=clamp(1-v.shunt*.73,.19,1),rate=cop?2.41*v.paceMod:1.67*min(1.1,v.paceMod);
  const control=v.stun>0?0:1;
@@ -2905,7 +2957,7 @@ function driveToward(v,x,z,want,dt){
  v.yaw=lerp(v.yaw,turn,1-Math.exp(-dt*9));
  v.a+=(v.yaw*grip+v.spin)*dt;chassisAxes(v);
  let speed=v.vx*v.fx+v.vz*v.fz,lat=v.vx*v.rx+v.vz*v.rz;
- if(control)speed=approach(speed,vgoal,dt*(speed<vgoal?(cop?(20+heat*.69)*v.paceMod:6*v.paceMod):26));
+ if(control)speed=approach(speed,vgoal,dt*(speed<vgoal?(cop?(23+heat*.69)*v.paceMod:6*v.paceMod):parallel?43:26));
  else speed=approach(speed,0,dt*4.4);
  updateVelocity(v,speed,lat*Math.exp(-dt*(control?13:3)*grip))
 }
@@ -2963,6 +3015,7 @@ const trail=[], liveForce=[];
 let survival=false,waves=1,nextWave=20,backupAt=0,pressureAt=0,staleAt=0,trackNext=0,searchNext=0,disengaged=false;
 let wreckTotal=0,pileup=0,chainUntil=0,bestChain=0,nearUnits=0,focusTime=0,focusUntil=0,impactSide=0;
 function startPursuit(){
+ flankCheck=nextShove=0;
  waves=1;nextWave=20;backupAt=2.4;pressureAt=6.8;trackNext=0;searchNext=0;disengaged=false;staleAt=.72;
  wreckTotal=pileup=bestChain=chainUntil=0;nearUnits=2;
  focusTime=focusUntil=impactSide=0;trail.length=liveForce.length=0;
@@ -3018,8 +3071,100 @@ function yieldAhead(c,d,dt){
  }
  return true
 }
+// Two stable adjacent positions. The rest of the pack leaves room to pass.
+let flankCheck=0,nextShove=0;
+function roomBeside(side,gap=3.55){
+ const p=player;
+ for(const ahead of [0,clamp(p.v*.19,3.5,11)]){
+  const x=p.x+p.fx*ahead+p.rx*side*gap,z=p.z+p.fz*ahead+p.rz*side*gap;
+  const r=nearest(x,z,null,null,true);
+  if(!r||r.margin> -1.18)return false
+ }
+ return true
+}
+function pickFlanks(){
+ flankCheck=time+.14;
+ const p=player,choices=[];
+ for(const c of liveForce){
+  const dx=c.x-p.x,dz=c.z-p.z,tail=-dx*p.fx-dz*p.fz,side=dx*p.rx+dz*p.rz;
+  const prev=c.wing;c.wing=0;
+  if(tail< -4.2||tail>68||abs(side)>18||c.stun>.66||cos(c.a-p.a)<.43)continue;
+  choices.push({c,tail,side,prev})
+ }
+ if(!choices.length)return;
+ const candidates=[];
+ for(const sign of [-1,1]){
+  if(!roomBeside(sign))continue;
+  for(const o of choices){
+   const {c,tail,side,prev}=o;
+   if(tail<9&&sign*side< -1)continue;
+   if(c.attack>time&&prev!==sign)continue;
+   const rank=abs(tail)+abs(3.45*sign-side)*2.8-(prev===sign?14:0)-(c.attack>time?80:0)+(c.kind==='armored'?5:0);
+   candidates.push({c,sign,rank})
+  }
+ }
+ candidates.sort((a,b)=>a.rank-b.rank);
+ let left=false,right=false;
+ for(const {c,sign} of candidates){
+  if(c.wing||(sign===1?right:left))continue;
+  c.wing=sign;if(sign===1)right=true;else left=true
+ }
+ for(const {c,prev} of choices)if(prev!==c.wing)c.attack=0
+}
+function peelOff(c){
+ c.attack=0;c.clearUntil=time+.88;c.nextHit=time+2.35+(c.id%3)*.27;
+ nextShove=max(nextShove,time+1.05)
+}
+function closePursuit(c,d,dt){
+ const p=player;
+ if(d>57||p.v< -2)return false;
+ const dx=c.x-p.x,dz=c.z-p.z,side=dx*p.rx+dz*p.rz,tail=-dx*p.fx-dz*p.fz;
+ const aligned=c.fx*p.fx+c.fz*p.fz;
+ if(tail< -4.1||aligned<.45||abs(side)>15)return false;
+ if(c.tick<=0||c.tick>.1){
+  c.tick=.071;c.los=!blocked(c.x,c.z,p.x,p.z,.01)
+ }
+ if(!c.los&&d>12)return false;
+ c.tick-=dt;c.tracking=false;
+ const pv=max(0,p.v),gap=p.width+c.width;
+ // Aim ahead along the current travel vector even on a drift. Never target
+ // the centre of the rear bumper while attempting to match speed.
+ const wing=c.wing,clear=c.clearUntil>time;
+ const behind=tail>3&&abs(side)<gap+.68;
+ const parallel=wing&&side*wing>gap-.24&&abs(tail-pv*dt)<1.35&&aligned>.965;
+ if(c.attack>0&&(time>=c.attack||!wing||abs(tail)>3.1||abs(p.yaw)>.94||p.air))peelOff(c);
+ if(parallel&&time>=nextShove&&time>=c.nextHit&&pv>9&&
+  abs(c.v-pv)<4.3&&!p.air&&abs(p.yaw)<.76&&c.stun<=0&&roomBeside(wing,3.2)){
+  c.attack=time+.58;nextShove=time+1.4
+ }
+ const attack=c.attack>time;
+ const demand=wing?(attack?gap-.86:clear?4.05:3.40):0;
+ // A short longitudinal gap closes only once the adjacent lane is clear.
+ let wait=clamp(pv*.27+7,8,23)+(c.id%3)*4.1;
+ let target=wing?(clear?3.25:.12):wait;
+ if(behind)target=max(target,7+pv*.12);
+ if(!wing&&tail<5&&abs(side)>gap-.35)target=wait;
+ const lateral=wing?demand*wing:tail<9?Math.sign(side||1)*max(gap+.59,abs(side)):clamp(side,-2.6,2.6);
+ const approachRate=attack?5.2:3.05;
+ const aim=clamp((lateral-side)*approachRate,-8.7,8.7)+clamp(p.lateral,-8,8);
+ const look=max(10,pv,c.v);
+ const x=c.x+p.fx*look+p.rx*aim,z=c.z+p.fz*look+p.rz*aim;
+ const maxSpeed=(62.5+heat*1.45)*c.paceMod;
+ let speed=clamp(pv+(tail-pv*dt-target)*(wing?1.65:1.22),0,min(maxSpeed,pv+(wing?13.5:9)));
+ if(behind){
+  speed=min(speed,pv+clamp((tail-7.1)*1.36,-7,11));
+  if(tail<10&&c.v>pv+1&&c.stun<=0)updateVelocity(c,max(pv,c.v-dt*44),c.lateral)
+ }
+ if(tail<0&&!wing)speed=min(speed,pv*.83);
+ if(pv<5.2&&tail>0)speed=clamp((tail-5.7)*1.3,0,12);
+ c.back=0;c.stuck=0;c.target={x,z};c.brk=c.v>speed+1;
+ driveToward(c,x,z,max(0,speed),dt,true);
+ return true
+}
+
 function driveCop(c,dt){
  let d=dist(c,player);
+ if(!c.block&&closePursuit(c,d,dt))return;
  if(survival&&yieldAhead(c,d,dt))return;
  if(c.block){
   c.wait+=dt;
@@ -3060,7 +3205,7 @@ function driveCop(c,dt){
  }
  if(!c.target)c.target=player;
  const gap=clamp((d-10)/90),pv=hypot(player.vx,player.vz);
- const cap=(54.6+heat*1.12+gap*11.6+(c.id%3)*.68)*c.paceMod;
+ const cap=(60.5+heat*1.12+gap*11.6+(c.id%3)*.68)*c.paceMod;
  const catchup=clamp(3.8+d*.39,4.8,20)*(c.kind==="interceptor"?1.33:1);
  let speed=c.los?min(cap,pv+catchup):c.tracking?min(cap,pv+16):min(cap,48+heat*1.8+gap*9);
  if(!c.los&&!c.tracking&&dist(c,lastSpot)<15)speed=6;
@@ -3137,6 +3282,7 @@ function patrolDirector(){
   if(d>335&&time>staleAt){c.live=false;staleAt=time+.43;continue}
   liveForce.push(c);if(d<145&&c.stun<.85)nearUnits++
  }
+ if(time>=flankCheck)pickFlanks();
  if(!survival&&time>=blockAt&&lost<1.6)blockAt=time+(roadblock()?max(13,22-heat*1.9):1.1);
  if(time>=backupAt&&liveForce.length<target){
   const front=nearUnits>=1&&liveForce.length%2===0;
@@ -3224,9 +3370,9 @@ function step(dt){
  for(let s of skids)s.life-=dt;while(skids.length&&skids[0].life<0)skids.shift();
  tickChase(dt);
  night=lerp(night,boost?1:0,dt*7.7);
- pace=lerp(pace,smooth(abs(player.v),11,62),dt*4.2);
+ pace=lerp(pace,smooth(abs(player.v),7,58),dt*5.4);
  // Integrate distance instead of multiplying total game time by a changing speed.
- chase.streakPhase=(chase.streakPhase+dt*(1.21+1.2462*pace+1.45*night))%1;
+ chase.streakPhase=(chase.streakPhase+dt*(1.21+1.72*pace+1.51*night))%1;
  turnLean=lerp(turnLean,clamp(player.yaw*.44,-1,1),dt*5);
  shockX*=Math.exp(-dt*8);shockZ*=Math.exp(-dt*8);
  roll=lerp(roll,clamp(-turnLean*.052+shockX*.053,-.064,.064),dt*12);
@@ -3422,8 +3568,8 @@ function chaseCamera(){
  const aspect=W/H,angle=clamp(aspect,1.42,2.6);
  // Keep corner framing at the cruising lens. NOS opens the lens without
  // the follow distance moving in to cancel the effect on wide screens.
- const baseFov=min(50.5+pace*4.2,2*Math.atan(Math.tan((91+pace*5)*PI/360)/angle)*180/PI);
- const wideLimit=2*Math.atan(Math.tan(105*PI/360)/angle)*180/PI;
+ const baseFov=min(50.5+pace*5.4,2*Math.atan(Math.tan((91+pace*7)*PI/360)/angle)*180/PI);
+ const wideLimit=2*Math.atan(Math.tan(107*PI/360)/angle)*180/PI;
  const fov=baseFov+night*min(7.6,wideLimit-baseFov);
  const lens=Math.tan(fov*PI/360);
  const d=(2.19+3.12/Math.tan(baseFov*PI/360)+.30*night)*chase.drawback+.18*shockZ;
@@ -3431,7 +3577,7 @@ function chaseCamera(){
  const jitter=.064*shake;
  const X=p.x+s*d+c*lean+jitter*sin(age*94),Z=p.z+c*d-s*lean;
  const h=altitude(p.x,p.z),grade=chase.grade*(mirror?-1:1);
- const base=3.18-.21*pace-.13*night+chase.lift+.73*camLift;
+ const base=3.18-.37*pace-.13*night+chase.lift+.73*camLift;
  const y=max(h+base-grade*d,altitude(X,Z)+1.35)+jitter*cos(107*age);
  // Keep the car's screen position stable even while cresting hills.
  const pitch=Math.atan2(y-h-.62-.8*camLift,d)-Math.atan(lens*.197);
@@ -3523,7 +3669,7 @@ function drawFX(home){
  let vignette=k.createRadialGradient(W*.5,H*.46,H*.27,W*.5,H*.52,W*.59);vignette.addColorStop(0,'rgba(4,10,29,0)');vignette.addColorStop(1,'rgba(3,8,22,.43)');k.fillStyle=vignette;k.fillRect(0,0,W,H);
  if(!home&&impact>.35){k.fillStyle='rgba(255,82,26,'+(impact-.35)*.43+')';k.fillRect(0,0,W,H)}
  if(!home&&(pace>.12||night>.01)){
- const energy=pace*.93+night*.8;
+ const energy=pace*1.035+night*.83;
  k.save();k.lineCap='round';
  for(let i=0;i<66;i++){
   let a=i*2.39996,t=(chase.streakPhase+i*.817)%1,len=.33+t*t*.35;
@@ -3843,7 +3989,7 @@ function setRules(withHP){
  survival=withHP;
  $('normal').setAttribute('aria-pressed',String(!survival));
  $('survival').setAttribute('aria-pressed',String(survival));
- $('ruleNote').textContent=survival?'100 HP  /  Rear pursuit only':'No HP  /  Drive until busted';
+ $('ruleNote').textContent=survival?'100 HP  /  No head-on units':'No HP  /  Drive until busted';
  best=0;try{
   best=+localStorage.getItem(recordKey())||0;
   localStorage.setItem('hs-rule',survival?'survival':'normal')
@@ -3884,7 +4030,7 @@ function start(){
  if(innerHeight>innerWidth)pause()
 }
 function objective(){
- return survival?'Keep moving and protect your 100 HP. Police chase from behind.':'Keep moving. Only a police pin ends the pursuit.'
+ return survival?'Protect your 100 HP. Police approach from behind and bump from the side.':'Keep moving. Only a police pin ends the pursuit.'
 }
 function tally(){
  return '<b>'+modeName()+' &nbsp; / &nbsp; '+clock(time)+' &nbsp; / &nbsp; '+kms.toFixed(2)+' km &nbsp; / &nbsp; Heat '+heat+' &nbsp; / &nbsp; Wave '+waves+'</b><br>Police wrecks '+takedowns+' &nbsp; &bull; &nbsp; Civilian wrecks '+(wreckTotal-takedowns)+' &nbsp; &bull; &nbsp; Best chain '+bestChain+'<br>Checkpoints '+runTags+' / '+tags.length+(survival?' &nbsp; &bull; &nbsp; HP '+Math.ceil(player.hp):'')
@@ -4104,7 +4250,7 @@ function help(){
  panel('help','Meridian City   /   Driver briefing',modeName(),
  '<strong>'+objective()+'</strong> A 3.7 second pin gets you busted.'+(survival?' Zero HP wrecks your car.':'')+'<br>'+
  'Follow the mint route. Cross in any lane for bounty and NOS'+(survival?' plus up to 8 HP':'')+'. Each run has 35 new checkpoints.<br><br>'+
- '<b>Hold left or right to steer.</b> Acceleration is automatic.<br>Press anywhere along the bottom to brake. Slide sideways to drift. Hold still to reverse.<br>Hold <b>NOS</b> for boost. Tap the radar for the map.<br><br>'+
+ '<b>Hold left or right to steer.</b> Acceleration is automatic.<br>Press anywhere along the bottom to brake. Slide sideways to drift. Hold still to reverse.<br>Hold <b>NOS</b> beside the radar to boost. Tap the radar for the map.<br><br>'+
  '<b>Keys</b> &nbsp; A / D steer &nbsp; &bull; &nbsp; S brake &nbsp; &bull; &nbsp; Shift boost &nbsp; &bull; &nbsp; Space drift &nbsp; &bull; &nbsp; C rear view','Got it',()=>setMode('home'))
 }
 $('go').onclick=start;$('retry').onclick=start;$('help').onclick=help;$('pause').onclick=pause;$('primary').onclick=()=>primary?.();$('quit').onclick=()=>setMode('home');
@@ -4136,9 +4282,9 @@ for(const n of names){
   if(mode!=='play'||!touches.has(id))return;
   const pad=pads.get(id);
   if(pad){
-   const dx=e.clientX-pad.anchor,limit=clamp(innerWidth*.032,16,34);
+   const dx=e.clientX-pad.anchor,limit=clamp(innerWidth*.019,11,21);
    // Hysteresis ignores thumb jitter. Returning to the start resumes braking.
-   const next=abs(dx)<limit*.55?'':abs(dx)>=limit?(dx<0?'left':'right'):pad.dir;
+   const next=abs(dx)<limit*.54?'':abs(dx)>=limit?(dx<0?'left':'right'):pad.dir;
    if(next!==pad.dir){pad.dir=next;updatePads()}
   }else if(e.clientY>=$('brake').getBoundingClientRect().top){
    pressPedal(e);updatePads()
@@ -4182,7 +4328,7 @@ function loop(now){
  }
  if(mode==='play'){
  focusTime=max(0,focusTime-dt);
- let left=dt*(focusTime>0?1-.67*sin(PI*focusTime/.56):1);while(left>.00001){let h=min(1/90,left);step(h);left-=h}
+ let left=dt*(focusTime>0?1-.31*sin(PI*focusTime/.56):1);while(left>.00001){let h=min(1/90,left);step(h);left-=h}
  if(time>1.4){slow=dt>.031?slow+1:max(0,slow-1);squint=dt<.019?squint+1:0;
  if(slow>9&&quality>.62){quality=max(.62,quality-.12);engine.resize();slow=0}
  if(squint>150&&quality<1){quality=min(1,quality+.09);engine.resize();squint=0}}
