@@ -766,16 +766,159 @@ const models={
  patrol:[2.31,.99,.88,1.51,1610,1,1],
  interceptor:[2.2,1,.78,1.32,1420,1.12,.88],
  enforcer:[2.51,1.04,1.03,1.92,2150,.95,1.24],
+ ranger:[2.76,1.084,1.074,1.96,2460,.925,1.32],
+ supercar:[2.27,1.011,.774,1.234,1370,1.19,.84],
+ hypercar:[2.36,1.047,.748,1.147,1305,1.275,.74],
  armored:[2.83,1.12,1.12,2.27,2980,.81,1.54]
 };
-const duty=['patrol','interceptor','enforcer','armored'];
+// Each class shares the pursuit rules but has a distinct force and grip envelope.
+// top is a hard limit for engine power in metres per second. Impulses can exceed it.
+const units={
+ patrol:     {name:'PATROL',     top:72,accel:23,turn:2.41,bump:1,   reset:2.35},
+ interceptor:{name:'INTERCEPTOR',top:79,accel:26,turn:2.68,bump:.94, reset:2.25},
+ enforcer:   {name:'POLICE SUV', top:66,accel:20,turn:2.14,bump:1.18,reset:2.93},
+ ranger:     {name:'PICKUP',     top:63,accel:18,turn:1.94,bump:1.27,reset:3.28},
+ armored:    {name:'ARMORED',    top:57,accel:15,turn:1.77,bump:1.32,reset:3.85},
+ supercar:   {name:'SUPERCAR',   top:84,accel:30,turn:2.99,bump:.83, reset:2.06},
+ hypercar:   {name:'HYPERCAR',   top:91,accel:35,turn:2.78,bump:.72, reset:1.89}
+};
+const duty=Object.keys(units);
+function utilityKit(pickup,w,h,b,L){
+ const graphite=0x121c29,trim=pickup?0xffb51d:0x60bafa;
+ for(const s of [-1,1]){
+  const x=s*(w+.049);
+  box(x,.285,0,.154,.09,2.27,graphite);
+  box(x,.362,0,.052,.045,2.11,trim,3);
+  box(s*.76,.29,-L-.134,.079,.59,.101,graphite);
+  if(pickup){
+   // Open bed with cage, triangulated buttresses and reflective flanks.
+   beam([s*.826,b+.03,.46],[s*.748,h+.015,.53],.068,graphite,0,6);
+   beam([s*.826,b+.05,1.51],[s*.748,h-.08,.51],.061,graphite,0,6);
+   box(s*.762,b+.065,.61,.078,.66,.055,trim,1);
+   for(let j=0;j<3;j++){
+    const z=1.09+j*.252;
+    face([x,.49,z],[x,.49,z+.163],[x,.898,z+.493],[x,.898,z+.33],trim,3)
+   }
+   box(s*.735,b+.045,.94,.144,.154,.94,graphite,1);
+   box(s*.835,.19,L+.08,.16,.1,.096,metallicGrey,1)
+  }else{
+   for(let j=0;j<3;j++)box(x,.52,1.18+j*.18,.028,.174,.088,trim,3);
+   box(s*.73,h+.07,1.29,.073,.078,1.03,graphite);
+   box(s*.839,.21,L+.085,.19,.055,.08,trim);
+   beam([s*.74,h+.05,1.49],[s*.77,h+.52,1.58],.019,graphite,0,4)
+  }
+ }
+ box(0,.328,-L-.157,1.755,.075,.142,graphite);
+ if(pickup){
+  box(0,h-.041,.53,1.634,.107,.143,graphite);
+  for(let j=-2;j<=2;j++)box(j*.25,h-.014,.613,.152,.052,.024,0xffc33d,3);
+  box(0,b+.026,.675,1.37,.235,.389,graphite,0,true);
+  for(let k=-4;k<=4;k++)box(k*.154,b+.026,L*.63,.058,.029,L*.557,0x394150)
+ }else{
+  for(const z of [.88,1.62])box(0,h+.082,z,1.48,.074,.092,graphite);
+  box(0,b+.281,L*.952,1.49,.109,.094,graphite);
+  wall(0,b+.293,L*.952+.049,.98,.086,0xffffff,6,label(4))
+ }
+}
+const metallicGrey=0x9eacb6;
+// Swept body sections for the two pursuit exotics. Low glass canopies, cut-in
+// side ducts and splitters are merged with the car so damage and replay use them too.
+function expressCar(kind,id){
+ const hyper=kind==='hypercar',lenses={};
+ const [L,w,b,h,kg,paceMod,armor]=models[kind];
+ const shell=hyper?0x172130:0xe9f1ff,accent=hyper?0xffb719:0x1c66d9;
+ const carbon=0x0b1322,rim=hyper?0xe3b156:0xbacedb,lights=hyper?.497:.536;
+ const z0=hyper?-.62:-.475,z1=hyper?.321:.437;
+ const sections=hyper?
+ [[-1,.862,.536],[-.825,.958,.638],[-.61,1,.79],[-.31,.96,.689],[.153,.913,.682],[.57,1,.826],[.874,1,.79],[1,.891,.719]]:
+ [[-1,.885,.577],[-.78,.98,.696],[-.61,1,.772],[-.295,.966,.733],[.29,.955,.746],[.63,1,.849],[.878,.988,.844],[1,.957,.792]];
+ flat(0,.019,0,w*3.7,L*3.06,0x000107,8);
+ box(0,.114,0,1.75,.102,L*1.92,carbon,0,true);
+ const roofWidth=hyper?.542:.644;
+ const roof=(side,back)=>[roofWidth*side,h,back?z1:z0];
+ const base=(side,back)=>[side*(hyper?.771:.8),back?.814:.743,back?(hyper?1.78:1.618):(hyper?-1.366:-1.29)];
+ for(const s of [-1,1]){
+  const profile=([z,x,y])=>[[0,y-.045,z*L],[s*x*w*.765,y,z*L],[s*x*w,y-.108,z*L],[s*x*w,.221,z*L],[s*x*w*.85,.144,z*L]];
+  let prev=null;
+  for(const sec of sections){
+   const q=profile(sec);
+   if(prev){
+    for(let k=0;k<4;k++)face(prev[k],q[k],q[k+1],prev[k+1],k===3?carbon:shell,1);
+    const edge=(a,f)=>a[0].map((n,i)=>lerp(n,a[1][i],f)+(i===1?.008:0));
+    face(edge(prev,.075),edge(q,.075),edge(q,.285),edge(prev,.285),accent,1);
+   }else{
+    face([0,.15,-L],q[0],q[1],q[2],shell,1);
+    face([0,.15,-L],q[2],q[3],q[4],carbon)
+   }
+   prev=q
+  }
+  face([0,.14,L],prev[0],prev[1],prev[2],shell,1);
+  face([0,.14,L],prev[2],prev[3],prev[4],carbon);
+  const P=base(s,false),Q=roof(s,false),R=roof(s,true),S=base(s,true);
+  face([0,P[1],P[2]],P,Q,[0,h,z0],glass,2);
+  face([0,S[1],S[2]],S,R,[0,h,z1],glass,2);
+  face(P,Q,R,S,glass,2);
+  for(const [a,d] of [[P,Q],[Q,R],[R,S],[S,P]])beam(a,d,.037,shell,1,4);
+  face(R,S,[s*.96,.725,1.604],[s*.845,.734,.87],shell,1);
+  face(P,S,[s*.88,.623,S[2]],[s*.89,.599,P[2]],shell,1);
+  beam([s*.716,.76,-.735],[s*1.035,.827,-.897],.027,carbon,0,4);
+  box(s*1.063,.773,-.927,.163,.092,.184,shell,1,true);
+  const x=s*w;
+  box(x*.949,.156,-.031,.196,.098,2.18,carbon);
+  box(x*1.043,.212,-.031,.022,.042,1.991,accent,3);
+  const panel=w*.988*s;
+  wall(panel,.342,-.201,1.563,.292,0xf1f4f6,1,undefined,1);
+  wall(panel+s*.006,.366,-.202,-s*1.508,.242,0xffffff,6,label(4),1);
+  face([x,.273,.38],[x,.295,1.036],[x,.688,.906],[x,.676,.766],carbon);
+  beam([x,.273,.38],[x,.692,.766],.026,accent,1,4);
+  for(const z of [-L*.622,L*.632]){
+   const r=z>0?.377:.354;
+   beam([s*(w-.314),r,z],[s*(w+.037),r,z],r,0x10121b,0,14);
+   const disc=(f,off,c)=>fan(s*(w+off),r,z,r*f,r*f,c,0,14,1);
+   disc(1,.038,0x121620);disc(.789,.042,rim);disc(.675,.046,carbon);disc(.25,.052,rim);
+   for(let i=0;i<5;i++){
+    const a=i*TAU/5,pt=(f,t)=>[s*(w+.054),r+r*f*sin(a+t),z+r*f*cos(a+t)];
+    face(pt(.224,-.24),pt(.76,.065),pt(.761,.247),pt(.218,.25),rim,1)
+   }
+  }
+  box(s*.548,.229,-L-.011,.569,.181,.058,carbon);
+  lensBox(lenses,'head'+s,s*.629,lights-.041,-L-.038,.438,.067,.061,0xd8ffff,3);
+  lensBox(lenses,'grille'+s,s*.295,.349,-L-.047,.193,.056,.024,s>0?0xff283c:0x1463ff,s>0?13:14);
+  box(s*.616,.321,L+.009,.568,.298,.052,carbon);
+  lensBox(lenses,'tail'+s,s*.573,.563,L+.021,.668,.059,.044,0xff172a,3);
+  box(s*.866,.467,L+.021,.063,.143,.044,0xff283a,3);
+  box(s*.168,.327,L+.017,.138,.114,.116,metallicGrey,1);
+  box(s*.168,.343,L+.081,.112,.083,.013,carbon);
+  lensBox(lenses,'bar'+s,s*.269,h+.052,0,.514,.082,.168,s>0?0xff152d:0x196aff,s>0?13:14);
+  if(hyper){
+   beam([s*.605,.771,1.791],[s*.605,1.073,2.072],.043,carbon,0,4);
+   box(s*1.026,.971,2.067,.049,.209,.36,accent,1,true);
+   beam([s*.52,.82,1.519],[s*.751,.801,2.1],.055,carbon,1,4)
+  }else{
+   box(s*.758,.8,L-.27,.047,.115,.102,carbon);
+   box(s*.686,.584,-L*.765,.109,.057,.42,accent,1)
+  }
+ }
+ for(let i=-3;i<=3;i++)box(i*.224,.126,L-.145,.036,.176,.348,carbon,0,true);
+ box(0,.131,-L+.064,1.886,.037,.299,accent,1,true);
+ box(0,.124,L-.046,1.91,.047,.225,carbon,0,true);
+ box(0,hyper?1.066:.888,hyper?2.078:L-.208,hyper?2.082:1.78,.058,hyper?.227:.159,carbon,1,true);
+ box(0,h-.034,(z0+z1)*.5,2*roofWidth,.039,z1-z0,carbon,1,true);
+ box(0,h+.005,0,1.11,.047,.203,carbon,0,true);
+ for(let i=0;i<4;i++)box(0,.834-i*.003,1.383+i*.116,.959,.023,.063,carbon);
+ wall(0,.622,L+.025,.799,.114,0xffffff,6,label(4));
+ for(let i=11;i<list.length;i+=12)list[i]+=16;
+ return {kind,id,cop:true,spec:units[kind],model:pack(carMeshes,{lenses}),L,w,kg,paceMod,armor,bar:h+.093,lights,center:h*.465}
+}
+
 function fleetCar(kind,color,id){
  const lenses={};
  const [L,w,b,h,kg,paceMod,armor]=models[kind],cop=duty.includes(kind);
- const cab=kind==='box',van=kind==='van',pickup=kind==='pickup',tank=kind==='armored',taxi=kind==='taxi';
+ if(kind==='supercar'||kind==='hypercar')return expressCar(kind,id);
+ const cab=kind==='box',van=kind==='van',pickup=kind==='pickup'||kind==='ranger',tank=kind==='armored',taxi=kind==='taxi';
  const coupe=kind==='sport'||kind==='interceptor',hatch=kind==='compact',tall=kind==='suv'||kind==='enforcer';
  const utility=tall||van||pickup||tank||cab,flatback=hatch||van||tank||tall;
- const c=taxi?0xffb610:tank?0x263246:kind==='enforcer'?0x0c254c:kind==='interceptor'?0xe7f1fb:cop?0x101623:color;
+ const c=taxi?0xffb610:kind==='ranger'?0x222e38:tank?0x263246:kind==='enforcer'?0x0c254c:kind==='interceptor'?0xe7f1fb:cop?0x101623:color;
  const door=cop&&!tank?0xf4f6ff:c,top=cab?2.11:h,roof=taxi?0xffbc00:coupe&&cop?0x131d29:c;
  const f=cab||van?-.84:tank?-.72:coupe?-.53:pickup?-.63:-.67;
  const fa=cab||van?-.68:tank?-.59:coupe?-.115:pickup?-.34:-.28;
@@ -814,7 +957,7 @@ function fleetCar(kind,color,id){
   if(cop){
    wall(s*(w+.044),.46,-.035,-1.59*s,.266,door,6,label(4),1);
    box(s*(w+.026),.386,0,.036,.069,1.977,kind==='interceptor'?0x1a50c1:0x145aaa,3);
-   lensBox(lenses,"bar"+s,s*.34,h+.115,0,.63,.113,.245,s===1?0xff1636:0x126aff,s===1?13:14);
+   lensBox(lenses,"bar"+s,s*.34,h+.115,pickup?-.32:0,.63,.113,.245,s===1?0xff1636:0x126aff,s===1?13:14);
    box(s*.477,.203,-L-.123,.092,utility?.789:.637,.12,black,0,true);
    lensBox(lenses,"grille"+s,s*.32,lights,-L-.088,.16,.074,.034,s===1?0xff253a:0x1662ff,s===1?13:14);
    if(kind==='interceptor')box(s*.224,b+.007,(A-L)*.5,.211,.019,L+A,0x0e4098,1)
@@ -837,14 +980,15 @@ function fleetCar(kind,color,id){
   if(kind==='interceptor'){
    for(let s of [-1,1])box(s*.222,b+.012,L*.906,.205,.012,.26,0x0f4196,1)
   }
-  if(tall||tank){
+  if(tall||tank||pickup){
    for(let j=-3;j<3;j++){
     const x=.17*j,Z=L+.044;
-    face([x,.49,Z],[x+.115,.49,Z],[x+.216,.664,Z],[x+.101,.664,Z],tank?0xffba25:0xcad6ec,3)
+    face([x,.49,Z],[x+.115,.49,Z],[x+.216,.664,Z],[x+.101,.664,Z],tank||pickup?0xffba25:0xcad6ec,3)
    }
    for(let s of [-1,1])box(s*.63,b-.164,L+.05,.145,.079,.014,s===1?0x176bff:0xff193b,3)
   }
-  box(0,h-.008,0,1.38,.124,.285,black);
+  box(0,h-.008,pickup?-.32:0,1.38,.124,.285,black);
+  if(tall||pickup)utilityKit(pickup,w,h,b,L);
   box(0,.577,-L-.166,1.174,.084,.118,black);
   if(tank){
    box(0,.3,-L-.182,2.231,.282,.18,0x344253,0,true);
@@ -879,7 +1023,7 @@ function fleetCar(kind,color,id){
   box(0,b+.128,z1,2.08,.168,.047,c)
  }
  for(let i=11;i<list.length;i+=12)list[i]+=16;
- return {kind,id,cop,model:pack(carMeshes,{lenses}),L,w,kg,paceMod,armor,bar:h+.1715,lights,center:h*.465}
+ return {kind,id,cop,spec:units[kind],model:pack(carMeshes,{lenses}),L,w,kg,paceMod,armor,bar:h+.1715,lights,center:h*.465}
 }
 
 function building(x,z,w,d,h,style,far=false){
@@ -1148,7 +1292,7 @@ function build(){
  const colors=[0x24898c,0xdd4733,0xf7f1de,0x3863a5,0xb1b5ca,0x6a9a46,0xf38e26,0x713351,0x93bdcd,0xd3422b,0x28384a,0xd6e1e4];
  const mix=['taxi','compact','pickup','sedan','van','sport','suv','box','compact','sedan','suv','pickup','taxi','sport','van','sedan'];
  for(let i=0;i<116;i++)traffic.push(fleetCar(mix[i%mix.length],i<8?colors[i]:pick(colors),i));
- const roles=['patrol','interceptor','enforcer','patrol','armored','interceptor','patrol','enforcer','armored','patrol','enforcer','interceptor','patrol','armored','interceptor','enforcer','patrol','enforcer','armored','interceptor'];
+ const roles=['patrol','interceptor','enforcer','ranger','supercar','hypercar','armored','patrol','interceptor','ranger','enforcer','supercar','hypercar','armored','patrol','interceptor','enforcer','ranger','supercar','hypercar'];
  for(let i=0;i<roles.length;i++)cops.push(fleetCar(roles[i],0,i));
  cars.push(...cops,...traffic);buildCrashKit();buildTags()
 }
@@ -2614,14 +2758,14 @@ function collidePair(a,b){
    const tx=a.rx*sign,tz=a.rz*sign;
    const separate=(depth+.012)/max(.72,nx*tx+nz*tz);
    b.x+=tx*separate;b.z+=tz*separate;
-   const push=committed?clamp(1.65+closing*.49,2.45,5):b.clearUntil>time?0:min(closing*.26,1.24);
-   const scrub=committed?min(a.v,2.65+.17*closing):0;
+   const push=committed?clamp(1.65+closing*.49,2.45,5)*b.spec.bump:b.clearUntil>time?0:min(closing*.26,1.24);
+   const scrub=committed?min(a.v,(2.65+.17*closing)*b.spec.bump):0;
    a.vx-=tx*push+a.fx*scrub;a.vz-=tz*push+a.fz*scrub;
    b.vx+=tx*(max(0,closing-push)+1.7);b.vz+=tz*(max(0,closing-push)+1.7);
    if(committed||closing>3.8&&b.clearUntil<=time){
     const x=a.x+tx*a.width,z=a.z+tz*a.width;
     burst(x,.5,z,7,'spark');hitSound(.28);shockX=.21*sign;shake=max(shake,.105);
-    if(committed)hurt(5.9+min(3,closing*.47),x,z)
+    if(committed)hurt((5.9+min(3,closing*.47))*Math.sqrt(b.spec.bump),x,z)
    }
    if(b.clearUntil<=time||committed)peelOff(b);
    return true
@@ -2841,7 +2985,9 @@ function advance(v,dt){
 }
 
 function spawnCop(c,x,z,a,v=20,block=false){
- chassis(c,x,z,a,v);Object.assign(c,{wing:0,attack:0,nextRear:0,clearUntil:0,nextHit:time+1.05,block,wait:0,target:null,tick:0,plan:null,safe:{x,z,a},los:true,probe:0,patrol:0})
+ chassis(c,x,z,a,v);localMotion(c);
+ if(!block)fleetLog.set(c.kind,(fleetLog.get(c.kind)||0)+1);
+ Object.assign(c,{rolling:false,rollingEdge:null,callout:false,planAt:0,laneAhead:null,passSide:0,bend:c.spec.top,detour:0,brk:false,wing:0,attack:0,nextRear:0,clearUntil:0,nextHit:time+1.05,block,wait:0,target:null,tick:0,plan:null,safe:{x,z,a},los:true,probe:0,patrol:0})
 }
 function populate(){
  const e=startRoad||edge('EN');
@@ -2930,8 +3076,9 @@ function reset(){
  for(let c of cars){c.live=false;c.respawn=0}
  for(let i=0;i<2;i++){
   let p=sample(e,startAlong-20-i*9,i?min(7.5,e.w*.71):1.3);
-  if(survival&&!rearSpawn(p.x,p.z,p.a)){dispatch(false);continue}
-  spawnCop(cops[i],p.x,p.z,p.a,16)
+  if(!rearSpawn(p.x,p.z,p.a)){dispatch(false);continue}
+  const partner=i?pick(cops.filter(c=>!c.live&&(c.kind==="interceptor"||c.kind==="ranger"||c.kind==="enforcer"))):cops[0];
+  spawnCop(partner,p.x,p.z,p.a,16)
  }
  populate();startTags();trackFrame(true)
 }
@@ -2951,13 +3098,14 @@ function driveToward(v,x,z,want,dt,parallel=false){
  else v.stuck=0;
  let vgoal=parallel?want:want>0?want*clamp((cop?1.14:1.06)-abs(a)*(cop?.58:.67),.17,1):want;
  if(v.damage>.48)vgoal*=1-(v.damage-.48)*(cop?.18:.51);
- const grip=clamp(1-v.shunt*.73,.19,1),rate=cop?2.41*v.paceMod:1.67*min(1.1,v.paceMod);
+ const grip=clamp(1-v.shunt*.73,.19,1),rate=cop?v.spec.turn:1.67*min(1.1,v.paceMod);
  const control=v.stun>0?0:1;
  let turn=clamp(a*(cop?4.2:3.4),-rate,rate)*control;
  v.yaw=lerp(v.yaw,turn,1-Math.exp(-dt*9));
  v.a+=(v.yaw*grip+v.spin)*dt;chassisAxes(v);
  let speed=v.vx*v.fx+v.vz*v.fz,lat=v.vx*v.rx+v.vz*v.rz;
- if(control)speed=approach(speed,vgoal,dt*(speed<vgoal?(cop?(23+heat*.69)*v.paceMod:6*v.paceMod):parallel?43:26));
+ if(cop)vgoal=min(v.spec.top,vgoal);
+ if(control)speed=approach(speed,vgoal,dt*(speed<vgoal?(cop?v.spec.accel+heat*.69:6*v.paceMod):parallel?43:26));
  else speed=approach(speed,0,dt*4.4);
  updateVelocity(v,speed,lat*Math.exp(-dt*(control?13:3)*grip))
 }
@@ -3015,7 +3163,7 @@ const trail=[], liveForce=[];
 let survival=false,waves=1,nextWave=20,backupAt=0,pressureAt=0,staleAt=0,trackNext=0,searchNext=0,disengaged=false;
 let wreckTotal=0,pileup=0,chainUntil=0,bestChain=0,nearUnits=0,focusTime=0,focusUntil=0,impactSide=0;
 function startPursuit(){
- flankCheck=nextShove=0;
+ flankCheck=nextShove=0;reinforcementAt=12;lastRoll=-20;fleetLog.clear();
  waves=1;nextWave=20;backupAt=2.4;pressureAt=6.8;trackNext=0;searchNext=0;disengaged=false;staleAt=.72;
  wreckTotal=pileup=bestChain=chainUntil=0;nearUnits=2;
  focusTime=focusUntil=impactSide=0;trail.length=liveForce.length=0;
@@ -3071,6 +3219,110 @@ function yieldAhead(c,d,dt){
  }
  return true
 }
+// Follow the lane through a junction. Route by road distance, retaining the
+// entry direction even when the vehicle is offset from the centre of a curve.
+function rollingPoint(r,dir,meters,lane){
+ let e=r.e,s=r.s;
+ for(let n=0;n<4;n++){
+  const left=dir>0?e.length-s:s;
+  if(left>=meters)break;
+  const end=dir>0?e.b:e.a,axis=sample(e,dir>0?e.length:0,0,dir);
+  let next=null,score=-.165;
+  for(const link of end.links){
+   if(link.e===e)continue;
+   const start=sample(link.e,link.dir>0?0:link.e.length,0,link.dir);
+   const dot=start.tx*axis.tx+start.tz*axis.tz;
+   if(dot>score){score=dot;next=link}
+  }
+  if(!next)break;
+  meters-=left;e=next.e;dir=next.dir;s=dir>0?0:e.length
+ }
+ const limit=e.w-1.69;
+ return sample(e,s+meters*dir,clamp(lane,-limit,limit),dir)
+}
+function forwardSpawn(x,z,a){
+ const p=player,dx=x-p.x,dz=z-p.z;
+ return cos(a-p.a)>.57&&dx*p.fx+dz*p.fz>max(69,hypot(dx,dz)*.58)
+}
+// A unit ahead drives with traffic. Open a passing lane, then match the
+// player at the door. Never ask the homing controller to turn around here.
+function paceAhead(c,d,dt){
+ const p=player,dx=c.x-p.x,dz=c.z-p.z;
+ const lead=dx*p.fx+dz*p.fz,side=dx*p.rx+dz*p.rz,align=c.fx*p.fx+c.fz*p.fz;
+ if(lead<=3.85||lead<d*.23||align<.27||(!c.rolling&&d>164)){
+  if(c.rolling){c.rolling=false;c.tick=0;c.target=null;c.callout=false}
+  return false
+ }
+ if(!c.rolling){
+  if(d>35&&blocked(c.x,c.z,p.x,p.z,.05))return false;
+  c.rolling=true;c.planAt=0;c.rollingEdge=null;c.passSide=0;c.laneAhead=null
+ }
+ c.attack=c.back=c.stuck=0;c.tracking=false;c.wing=0;
+ const pv=max(0,p.v),along=clamp(pv,5,68);
+ if(time>=c.planAt||!c.target){
+  c.planAt=time+.054;
+  let r=nearest(c.x,c.z,c.rollingEdge);
+  if(!r||r.margin>-.8||r.s<1||r.s>r.e.length-1)r=nearest(c.x,c.z);
+  if(!r){c.rolling=false;c.tick=0;return false}
+  c.rollingEdge=r.e;
+  const dir=c.fx*r.tx+c.fz*r.tz>=0?1:-1;
+  const width=r.e.w,inner=width*(width>9.5?.252:.46),outer=width*(width>9.5?.707:.46);
+  if(c.laneAhead==null)c.laneAhead=clamp(dir*r.side,inner,outer);
+  const ahead=clamp(8+c.v*.32,10,27);
+  let lane=clamp(c.laneAhead,inner,outer);
+  // Keep moving around civilian traffic rather than queuing in the player's path.
+  let obstacle=null;
+  for(const other of cars){
+   if(!other.live||other===c||abs(other.x-c.x)>48||abs(other.z-c.z)>48)continue;
+   const x=other.x-c.x,z=other.z-c.z,forward=x*c.fx+z*c.fz;
+   if(forward<1||forward>max(15,c.v*.92+6)||abs(x*c.rx+z*c.rz)>c.width+other.width+.46)continue;
+   if(!obstacle||obstacle.gap>forward)obstacle={gap:forward,obj:other}
+  }
+  if(obstacle){
+   const o=obstacle.obj,pos=((o.z-r.z)*r.tx-(o.x-r.x)*r.tz)*dir;
+   const next=abs(inner-pos)>abs(outer-pos)?inner:outer;
+   if(abs(pos-next)>2.63)lane=next;
+   else if(lead>40)lane=clamp(pos-3.45,-width+1.9,width-1.9);
+   c.detour=time+.83;c.laneAhead=lane
+  }
+  if(!obstacle&&time<c.detour)lane=c.laneAhead;
+  else if(!obstacle)c.laneAhead=lane;
+  const close=(1-smooth(lead,21,50))*smooth(align,.70,.94);
+  if(close>0){
+   const pLane=r.side*dir-side;
+   if(!c.passSide||!roomBeside(c.passSide)){
+    const fav=abs(side)>.85?Math.sign(side):pLane>0?-1:1;
+    c.passSide=roomBeside(fav)?fav:roomBeside(-fav)?-fav:0
+   }
+   if(c.passSide)lane=lerp(lane,pLane+c.passSide*3.53,close)
+  }
+  c.target=rollingPoint(r,dir,ahead,lane);
+  if(close>0&&c.passSide&&abs(p.yaw)<.92&&!p.air){
+   // At door range the tangent at the patrol can differ from the tangent
+   // at the player. Match the player's world-space line if it stays paved.
+   const shift=clamp((c.passSide*3.62-side)*1.12+p.lateral*.25,-5.4,5.4);
+   const X=c.x+p.fx*ahead+p.rx*shift,Z=c.z+p.fz*ahead+p.rz*shift;
+   const path=nearest(X,Z,null,null,true);
+   if(path&&path.margin< -1.18){
+    c.target.x=lerp(c.target.x,X,close);c.target.z=lerp(c.target.z,Z,close)
+   }
+  }
+  c.los=d<148&&!blocked(c.x,c.z,p.x,p.z,.01);
+  if(c.callout&&c.los&&d<97&&d>25&&bannerTimer<=0){
+   c.callout=false;tag(c.spec.name+'   /   AHEAD',1.3)
+  }
+  const delta=wrap(c.target.a-c.a);
+  c.bend=max(12,c.spec.turn*ahead*.72/max(.01,abs(delta)))
+ }
+ let want=max(7,along-min(along*.47,5.7+lead*.37));
+ const tight=lead<19&&abs(side)<p.width+c.width+.58&&align>.77;
+ if(tight)want=max(want,pv+clamp((10-lead)*.96,-3,6));
+ want=min(c.spec.top,want,c.bend);
+ c.brk=c.v>want+1.2;
+ driveToward(c,c.target.x,c.target.z,want,dt,true);
+ return true
+}
+
 // Two stable adjacent positions. The rest of the pack leaves room to pass.
 let flankCheck=0,nextShove=0;
 function roomBeside(side,gap=3.55){
@@ -3112,7 +3364,7 @@ function pickFlanks(){
  for(const {c,prev} of choices)if(prev!==c.wing)c.attack=0
 }
 function peelOff(c){
- c.attack=0;c.clearUntil=time+.88;c.nextHit=time+2.35+(c.id%3)*.27;
+ c.attack=0;c.clearUntil=time+.88;c.nextHit=time+c.spec.reset+(c.id%3)*.27;
  nextShove=max(nextShove,time+1.05)
 }
 function closePursuit(c,d,dt){
@@ -3149,7 +3401,7 @@ function closePursuit(c,d,dt){
  const aim=clamp((lateral-side)*approachRate,-8.7,8.7)+clamp(p.lateral,-8,8);
  const look=max(10,pv,c.v);
  const x=c.x+p.fx*look+p.rx*aim,z=c.z+p.fz*look+p.rz*aim;
- const maxSpeed=(62.5+heat*1.45)*c.paceMod;
+ const maxSpeed=min(c.spec.top,(62.5+heat*1.45)*c.paceMod);
  let speed=clamp(pv+(tail-pv*dt-target)*(wing?1.65:1.22),0,min(maxSpeed,pv+(wing?13.5:9)));
  if(behind){
   speed=min(speed,pv+clamp((tail-7.1)*1.36,-7,11));
@@ -3164,13 +3416,14 @@ function closePursuit(c,d,dt){
 
 function driveCop(c,dt){
  let d=dist(c,player);
- if(!c.block&&closePursuit(c,d,dt))return;
- if(survival&&yieldAhead(c,d,dt))return;
  if(c.block){
   c.wait+=dt;
   if(d>15&&c.wait<10&&c.stun<=0&&abs(c.v)<1.3)return;
   c.block=false;c.tick=0
  }
+ if(paceAhead(c,d,dt))return;
+ if(closePursuit(c,d,dt))return;
+ if(yieldAhead(c,d,dt))return;
  c.tick-=dt;
  if(c.tick<=0){
   c.tick=.056+c.id%4*.009;
@@ -3182,7 +3435,7 @@ function driveCop(c,dt){
   if(c.los){
    let lead=clamp(d*.0047,.025,.39);
    let flank=c.kind==='armored'?0:c.kind==='enforcer'?(c.id%2?1:-1):c.id%3-1;
-   if(c.kind==='interceptor'&&tail>2)lead+=.13;
+   if(c.spec.top>=79&&tail>2)lead+=.13;
    if(c.kind==='enforcer'&&tail>0&&tail<10)lead=.016;
    if(flank&&tail>0&&d<27)lead+=.129;
    if(survival)lead=min(lead,max(0,tail-4)/max(1,abs(player.v)));
@@ -3205,8 +3458,8 @@ function driveCop(c,dt){
  }
  if(!c.target)c.target=player;
  const gap=clamp((d-10)/90),pv=hypot(player.vx,player.vz);
- const cap=(60.5+heat*1.12+gap*11.6+(c.id%3)*.68)*c.paceMod;
- const catchup=clamp(3.8+d*.39,4.8,20)*(c.kind==="interceptor"?1.33:1);
+ const cap=min(c.spec.top,(60.5+heat*1.12+gap*11.6+(c.id%3)*.68)*c.paceMod);
+ const catchup=clamp(3.8+d*.39,4.8,20)*clamp(c.spec.accel/21,.8,1.72);
  let speed=c.los?min(cap,pv+catchup):c.tracking?min(cap,pv+16):min(cap,48+heat*1.8+gap*9);
  if(!c.los&&!c.tracking&&dist(c,lastSpot)<15)speed=6;
  driveToward(c,c.target.x,c.target.z,speed,dt)
@@ -3226,25 +3479,59 @@ function station(distance){
  }return null
 }
 function ahead(distance){return station(distance)}
+let reinforcementAt=0,lastRoll=-20;
+const fleetLog=new Map();
 function freeCop(){
- let c=cops.find(c=>!c.live&&(heat>=2||c.kind!=='armored'));if(c)return c;
- return cops.filter(c=>!c.wreck&&!c.block&&dist(c,player)>235).sort((a,b)=>dist(b,player)-dist(a,player))[0]
+ const active=new Map();
+ for(const c of cops)if(c.live&&!c.wreck)active.set(c.kind,1+(active.get(c.kind)||0));
+ const pool=cops.filter(c=>!c.live&&
+  (c.kind!=='armored'||heat>=2)&&(c.kind!=='hypercar'||heat>=2||time>=25)&&
+  (c.kind!=='supercar'||time>=8||heat>=2));
+ // Rotate through unused classes first, then favour the least represented.
+ let best=null,mark=Infinity;
+ for(const c of pool){
+  const n=(fleetLog.get(c.kind)||0)*4+(active.get(c.kind)||0)*2+(c.kind==='armored'?.65:0)+random()*.55;
+  if(n<mark){best=c;mark=n}
+ }
+ return best||cops.filter(c=>!c.wreck&&!c.block&&dist(c,player)>245).sort((a,b)=>dist(b,player)-dist(a,player))[0]
 }
 function clearLot(p,minDist=9){return !cars.some(o=>o.live&&dist(o,p)<minDist)}
 function dispatch(front=false){
- if(survival)front=false;
- let c=freeCop();if(!c)return false;
- const base=front?216:survival?-114:-123;
- for(let i=0;i<7;i++){
-  let q=station(base+(front?1:-1)*i*14);
-  if(!q||dist(q,player)<(front?192:survival?70:110))continue;
-  let lane=(front?-1:1)*(i%2?1:3.5);
-  let x=q.x-q.tz*lane,z=q.z+q.tx*lane;
-  if(!clearLot({x,z})||survival&&!rearSpawn(x,z,q.a))continue;
-  spawnCop(c,x,z,q.a+(front?PI:0),front?21:clamp(abs(player.v)+15,39,67));
-  c.los=false;c.tick=0;c.fresh=1;return true
- }return false
+ const c=freeCop();if(!c)return false;
+ const rolling=front&&time-lastRoll>5.2&&!cops.some(v=>v.live&&!v.wreck&&v.rolling&&dist(v,player)<180);
+ const pv=max(0,player.v);
+ if(rolling&&pv>6){
+  for(const range of [194,179,163,149,133,117,101]){
+   const q=station(range);
+   if(!q||dist(q,player)<94||min(q.s,q.e.length-q.s)<14||!forwardSpawn(q.x,q.z,q.a))continue;
+   const wide=q.e.w>9.5;
+   const offset=q.e.w*(wide?.71:.46);
+   for(const lane of wide?[offset,q.e.w*.255]:[offset]){
+    const x=q.x-q.tz*lane,z=q.z+q.tx*lane;
+    if(!forwardSpawn(x,z,q.a)||!clearLot({x,z},14))continue;
+    const start=clamp(pv*.56,12,c.spec.top*.76);
+    spawnCop(c,x,z,q.a,start);
+    Object.assign(c,{los:false,rolling:true,callout:true,rollingEdge:q.e,laneAhead:lane,planAt:0});
+    lastRoll=time;
+    return true
+   }
+  }
+ }
+ // If a street doubles back, never substitute a unit pointing into the player.
+ for(const range of [123,137,151,165,108,94,78,66,52]){
+  const q=station(-range);
+  if(!q||dist(q,player)<46||!rearSpawn(q.x,q.z,q.a))continue;
+  for(const lane of [q.e.w*.32,q.e.w*.69]){
+   const x=q.x-q.tz*lane,z=q.z+q.tx*lane;
+   if(!clearLot({x,z},10)||!rearSpawn(x,z,q.a))continue;
+   spawnCop(c,x,z,q.a,min(c.spec.top,clamp(pv+15,39,88)));
+   c.los=false;
+   return true
+  }
+ }
+ return false
 }
+
 function roadblock(){
  if(survival)return false;
  const pool=cops.filter(c=>!c.live).sort((a,b)=>b.kg-a.kg);
@@ -3271,9 +3558,9 @@ function patrolDirector(){
  if(heatUp){heatTime-=20;heat++;backupAt=time+.03}
  if(time>=nextWave){
   waves++;nextWave=time+20;score+=350*heat;backupAt=time;
-  if(!heatUp)dispatch(true);
-  tag('WAVE '+waves+'    /    '+(heatUp?'HEAT '+heat:'INTERCEPTORS INBOUND'),1.7)
- }else if(heatUp)tag('HEAT '+heat+'    /    INTERCEPTORS INBOUND',1.7);
+  if(!heatUp&&liveForce.length<3+heat)dispatch(true);
+  tag('WAVE '+waves+'    /    '+(heatUp?'HEAT '+heat:'BACKUP INBOUND'),1.7)
+ }else if(heatUp)tag('HEAT '+heat+'    /    BACKUP INBOUND',1.7);
  const target=2+heat;
  liveForce.length=0;nearUnits=0;
  for(let c of cops){
@@ -3285,8 +3572,12 @@ function patrolDirector(){
  if(time>=flankCheck)pickFlanks();
  if(!survival&&time>=blockAt&&lost<1.6)blockAt=time+(roadblock()?max(13,22-heat*1.9):1.1);
  if(time>=backupAt&&liveForce.length<target){
-  const front=nearUnits>=1&&liveForce.length%2===0;
+  const front=nearUnits>=1&&(liveForce.length%2===0||time-lastRoll>10);
   backupAt=time+(dispatch(front)?(nearUnits<2?1.18:3.35):.73)
+ }
+ // One extra rolling patrol between waves, within the active pursuit budget.
+ if(time>=reinforcementAt&&liveForce.length===target&&time-lastRoll>8){
+  reinforcementAt=time+(dispatch(true)?14:2.7)
  }
  if(nearUnits===0&&time>pressureAt){
   if(dispatch(true)){pressureAt=time+5.45;backupAt=min(backupAt,time+1.05)}else pressureAt=time+.6
@@ -4030,7 +4321,7 @@ function start(){
  if(innerHeight>innerWidth)pause()
 }
 function objective(){
- return survival?'Protect your 100 HP. Police approach from behind and bump from the side.':'Keep moving. Only a police pin ends the pursuit.'
+ return survival?'Protect your 100 HP. Police can join ahead in your lane and bump from the side.':'Keep moving. Only a police pin ends the pursuit.'
 }
 function tally(){
  return '<b>'+modeName()+' &nbsp; / &nbsp; '+clock(time)+' &nbsp; / &nbsp; '+kms.toFixed(2)+' km &nbsp; / &nbsp; Heat '+heat+' &nbsp; / &nbsp; Wave '+waves+'</b><br>Police wrecks '+takedowns+' &nbsp; &bull; &nbsp; Civilian wrecks '+(wreckTotal-takedowns)+' &nbsp; &bull; &nbsp; Best chain '+bestChain+'<br>Checkpoints '+runTags+' / '+tags.length+(survival?' &nbsp; &bull; &nbsp; HP '+Math.ceil(player.hp):'')
@@ -4169,16 +4460,40 @@ function mixPose(a,b,u){
  else{v.b=lerp(a.b,b.b,u);v.c=lerp(a.c,b.c,u)}
  return v
 }
+// The operator follows the tape clock, not the frame rate. A delayed pan,
+ // correction and a small hand on the zoom give each replay the same camera path.
+function airSubject(t){
+ const {x,y,u}=sampleTape(clamp(t,feed.first,feed.end));
+ return mixPose(x.hero,y.hero,u)
+}
+function airCamera(p,t){
+ const elapsed=t-feed.first,tail=smooth(t,feed.loss,feed.end);
+ const held=airSubject(t-.105),previous=airSubject(t-.33);
+ const start=smooth(elapsed,0,.36),phase=elapsed+.78*sin(feed.loss*.57)+.3;
+ const pan=(a,b,c)=>((b-a)*.49+(b-c)*.168)*start;
+ let dx=pan(p.x,held.x,previous.x),dz=pan(p.z,held.z,previous.z);
+ const limit=1.29/max(1.29,hypot(dx,dz));
+ // The platform floats slowly. The much smaller, faster motion is gimbal vibration.
+ const yaw=feed.yaw+.119*elapsed+.46*tail+.023*sin(phase*1.49)+.006*sin(phase*3.66+.85);
+ const h=36+sin(elapsed*.61)*2.3-7*tail+.24*sin(phase*1.67+.3);
+ const offset=13+3*sin(elapsed*.41)+.23*sin(phase*1.34+2);
+ const quiet=1-.48*tail;
+ const across=quiet*(.298*sin(phase*1.66)+.128*sin(phase*3.07)+.036*sin(phase*8.46)+.012*sin(phase*19.52));
+ const down=quiet*(.192*sin(phase*1.89+.53)+.092*sin(phase*3.97)+.027*sin(phase*10.79)+.009*sin(phase*24.13));
+ const x=p.x+dx*limit+across*cos(yaw)+down*sin(yaw);
+ const z=p.z+dz*limit-across*sin(yaw)+down*cos(yaw);
+ const X=x+sin(yaw)*offset,Z=z+cos(yaw)*offset;
+ const fov=44+.51*sin(phase*1.25)+.19*sin(phase*2.7+.51)-1.63*smooth(t,feed.loss+.22,feed.loss+1.97);
+ Object.assign(cam,{x:X,y:h+altitude(p.x,p.z)-altitude(X,Z),z:Z,
+  look:[x,lerp(p.y,held.y,.38)+.52+altitude(p.x,p.z)-altitude(x,z),z],fov,effect:[p.x,p.z,-1,age]});
+ return h
+}
+
 function flightDraw(){
  const t=feed.position,pair=sampleTape(t),{x:a,y:b}=pair,u=pair.u;
  const f=u>=.99999?b:a,p=mixPose(a.hero,b.hero,u);
- const elapsed=t-feed.first,tail=smooth(t,feed.loss,feed.end);
- const yaw=feed.yaw+.121*elapsed+.46*tail;
- const h=36+sin(elapsed*.61)*2.3-7*tail,offset=13+3*sin(elapsed*.41);
- const X=p.x+sin(yaw)*offset,Z=p.z+cos(yaw)*offset;
- const y=altitude(p.x,p.z);
  const stamp=age;age=lerp(a.age,b.age,u);
- Object.assign(cam,{x:X,y:h+y-altitude(X,Z),z:Z,look:[p.x,p.y+.52,p.z],fov:44,effect:[p.x,p.z,-1,age]});
+ const h=airCamera(p,t);
  cameraFrame();visibleScene();placeTags(true,t);
  const place=(m,o,c)=>{
   m.show=true;restoreSkin(m,o.skin);
@@ -4982,7 +5297,7 @@ function resumeEditor(){
  quality=1;engine?.resize();refresh=true;mix()
 }
 function choosePursuit(){
- showSheet("Test drive","<p>Normal ends when police pin you. Survival adds 100 HP and rear pursuit only. Both start with 35 new checkpoints.</p>");
+ showSheet("Test drive","<p>Normal ends when police pin you. Survival adds 100 HP and removes roadblocks. Both modes have moving patrols ahead and 35 new checkpoints.</p>");
  grid([["play","Normal",()=>{setRules(false);goDrive()}],["play","Survival",()=>{setRules(true);goDrive()}]])
 }
 function goDrive(){
