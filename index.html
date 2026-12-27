@@ -713,7 +713,12 @@ function threeEngine(T){
    o.rebuild=false
   }
   if(o.stream)m.geometry.setDrawRange(0,o.vertexCount);
-  if(o.dirty){o.gpu.needsUpdate=true;o.dirty=false}
+  if(o.dirty){
+  if(o.stream&&o.gpu.addUpdateRange&&o.gpu.clearUpdateRanges){
+   o.gpu.clearUpdateRanges();o.gpu.addUpdateRange(0,o.used)
+  }
+  o.gpu.needsUpdate=true;o.dirty=false
+ }
  if(o.matrix){m.matrix.fromArray(o.matrix);m.matrixWorldNeedsUpdate=true}
  else{m.position.set(o.x,o.y,o.z);m.rotation.y=o.a;m.updateMatrix()}
  }}
@@ -1568,20 +1573,52 @@ function integrityHUD(rx,ry){
  }
 }
 
-function interior(m,seat){
- const A=m.matrix,o=seat.points[0],belt=seat.belt;
- const xAxis=[A[0],A[1],A[2]],zAxis=[A[8],A[9],A[10]];
- const pos=(x,y,z)=>[A[12]+x*A[0]+y*A[4]+z*A[8],A[13]+x*A[1]+y*A[5]+z*A[9],A[14]+x*A[2]+y*A[6]+z*A[10]];
- const block=(x,y,z,w,h,d,color)=>hCell(pos(x,y,z),pos(x,y+h,z),w,d,xAxis,zAxis,color);
- const size=seat.size;
- for(const x of [-.369,.369]){
-  block(x,belt,o[2]+.176,.209,.121,.071,0x1f2531);
-  block(x,belt+.119,o[2]+.192,.128,min(.215*size,seat.free-.154),.065,0x191d25)
+// Build visible upper bodies only. Full joints stay in local seat space
+// until an ejection uses them. Cache the rigid pieces for each seat style.
+const cabinCache=new WeakMap();
+function cabinParts(seat,level){
+ let parts=cabinCache.get(seat);
+ if(!parts){parts=[];cabinCache.set(seat,parts)}
+ if(parts[level])return parts[level];
+ const blocks=[],[skin,hair,jacket,tee]=castColors[seat.dye];
+ const [x,y,z]=seat.points[0],s=seat.size,bob=[1,4,7].includes(seat.dye),officer=seat.dye===5;
+ const box=(u,v,a,w,h,d,c,taper=1)=>blocks.push([x+s*u,y+s*v,z+s*a,s*w,s*h,s*d,c,taper]);
+ box(.04,.236,.046,.24,.284,.13,jacket,1.126);
+ box(.05,.59,.013,.146,.288,.14,skin);
+ box(.05,.81,.037,.167,.125,.159,officer?0x1e2937:hair,.9);
+ if(level>0){
+  box(.05,bob?.587:.687,.154,bob?.189:.154,bob?.285:.189,.069,hair,bob?.864:1);
+  box(0,.19,.236,.244,.34,.061,0x1d2531);
+  box(0,.52,.24,.129,.171,.059,0x222533,.89);
+  if(officer)box(.05,.816,-.136,.155,.031,.084,0x101724)
  }
- const y=Math.max(belt+.029,o[1]+.412*size),z=o[2]-.411*size;
- block(-.369,belt,z,.032,y-belt+.029,.047,0x111720);
- block(-.369,y-.033,z,.176,.041,.031,0x171925);
- for(let s of [-1,1])block(-.369+s*.16,y-.046,z,.019,.122,.027,0x14171b)
+ if(level>1){
+  box(.05,.487,.05,.076,.146,.078,skin);
+  box(.04,.26,-.094,.066,.25,.012,tee,.87);
+  if(bob)for(const side of [-1,1])box(.05+side*.155,.59,.005,.033,.245,.083,hair,.92);
+  if(!seat.slot){
+   box(0,.373,-.427,.187,.051,.039,0x111720);
+   for(const side of [-1,1]){
+    box(side*.196,.306,-.204,.071,.118,.156,jacket,.86);
+    box(side*.169,.356,-.371,.055,.102,.064,skin)
+   }
+  }
+ }
+ return parts[level]=blocks
+}
+const cabX=[0,0,0],cabZ=[0,0,0],cabA=[0,0,0],cabB=[0,0,0];
+function drawCabin(m,manifest,level){
+ const A=m.matrix;
+ for(let k=0;k<3;k++){cabX[k]=A[k];cabZ[k]=A[8+k]}
+ for(const seat of manifest.crew){
+  for(const block of cabinParts(seat,level)){
+   for(let k=0;k<3;k++){
+    cabA[k]=A[12+k]+block[0]*A[k]+block[1]*A[4+k]+block[2]*A[8+k];
+    cabB[k]=cabA[k]+block[4]*A[4+k]
+   }
+   hCell(cabA,cabB,block[3],block[5],cabX,cabZ,block[6],block[7])
+  }
+ }
 }
 
 // Passenger and pedestrian poses use the same 15 joints. A seated skeleton is
@@ -1597,7 +1634,7 @@ const castColors=[
  [0x99694c,0x211b1b,0x724256,0xf4cca9,0x323347,0x2b1d23]
 ];
 const bystanders=[],peopleCells=new Map(),falls=[],seats=new Map(),pedViews=[];
-const humanLimit=12,simHz=60,peopleKey=(x,z)=>floor(x/80)+floor(z/80)*128;
+const humanLimit=20,simHz=60,peopleKey=(x,z)=>floor(x/80)+floor(z/80)*128;
 let humanBatch,footBatch,lastCrowdX=Infinity,lastCrowdZ=Infinity,simLag=0,fallID=0;
 const pedView=[],hLen=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 function joints(seated,bob,phase=0,alarm=0){
@@ -1620,36 +1657,81 @@ function joints(seated,bob,phase=0,alarm=0){
  }
  return q
 }
+// Lateral pairs fit inside the window frames. The last number is the
+// rear bench location, omitted when the model has only one visible row.
+const seatPlan={
+ sedan:[-.332,.468],patrol:[-.349,.488],taxi:[-.345,.50],compact:[-.275,.549],suv:[-.37,.642],
+ enforcer:[-.37,.642],van:[-1.038,.15],armored:[-.921,.18],
+ sport:[.112],interceptor:[.112],supercar:[-.078],hypercar:[-.12],
+ box:[-1.373],pickup:[-.37],ranger:[-.416],gtr:[.227]
+};
+const civDyes=[0,1,2,3,4,7];
+function cabinSeat(kind,i,dye){
+ const key=kind+':'+i+':'+dye;
+ if(seats.has(key))return seats.get(key);
+ const hero=kind==='gtr',row=i>>1,side=i%2?1:-1;
+ const roof=hero?1.425:kind==='box'?2.11:models[kind][3],belt=hero?.916:models[kind][2];
+ const z=seatPlan[kind][row],x=side*(kind==='hypercar'?.302:kind==='supercar'?.341:.369);
+ const size=clamp(.82+.16*(roof-1.42),.737,.99)*(row?.953:1)*(i&&dye===1?.963:1);
+ const hip=min(roof-.965*size-.064,belt-.307);
+ const local=joints(true,false);
+ if(i)for(const elbow of [4,7]){
+  local[elbow][1]=.206;local[elbow][2]=-.066;
+  local[elbow+1][1]=.117;local[elbow+1][2]=-.314
+ }
+ const points=local.map(q=>[x+size*q[0],hip+size*q[1],z+size*q[2]]);
+ const seat={slot:i,row,side,dye,points,size,belt,free:roof-belt};
+ seats.set(key,seat);return seat
+}
 function seatDriver(v){
  const hero=v===player,kind=hero?'gtr':v.kind;
- const dye=hero?6:v.cop?5:[0,1,2,3,4,7][(v.token+v.id*3)%6],key=kind+':'+dye;
- if(!seats.has(key)){
-  const roof=hero?1.425:kind==='box'?2.11:models[kind][3],belt=hero?.916:models[kind][2];
-  const z=hero?.227:({box:-1.373,van:-1.03,armored:-.88,pickup:-.37,ranger:-.416,sport:.123,interceptor:.126})[kind]??-.066;
-  const size=clamp(.82+.16*(roof-1.42),.737,.99),hip=min(roof-.965*size-.064,belt-.307);
-  const points=joints(true,false).map(q=>[-.369+size*q[0],hip+size*q[1],z+size*q[2]]);
-  seats.set(key,{dye,points,size,belt,free:roof-belt})
+ // Use the spawn serial instead of consuming a traffic or police RNG value.
+ let seed=Math.imul((v.token||0)+113,0x9e3779b1)^Math.imul((v.id||0)+1,0x85ebca6b);
+ seed=Math.imul(seed^(seed>>>16),0x7feb352d);
+ seed=(seed^(seed>>>15))>>>0;
+ const chance=(seed&65535)/65536,capacity=2*seatPlan[kind].length;
+ const count=hero?1:capacity===2?(chance<.51?1:2):
+  chance<.235?1:chance<.55?2:chance<.804?3:4;
+ const crew=[],start=(seed>>>16)%6;
+ for(let j=0;j<count;j++){
+  const slot=j===2&&count===3&&seed&0x10000?3:j;
+  const dye=hero?6:v.cop?5:civDyes[(start+j*(seed&0x40000?5:1))%6];
+  crew.push(cabinSeat(kind,slot,dye))
  }
- v.rider=seats.get(key);v.lastCrash=null;v.humanHull=null
+ // Snapshots retain this immutable manifest when the vehicle slot is reused.
+ v.rider={...crew[0],crew};v.lastCrash=null;v.humanHull=null
 }
+
 function passengerPose(seat,M){
  return seat.points.map(([x,y,z])=>[M[0]*x+M[4]*y+M[8]*z+M[12],M[1]*x+M[5]*y+M[9]*z+M[13],M[2]*x+M[6]*y+M[10]*z+M[14]])
 }
 function cityWalks(){
- // One-time street index. No traffic RNG or per-frame city scan.
- let state=1021;const roll=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+ // Index two separated walking paths once. Allow parallel pairs and leave
+ // space at each end of the walk for the turn and the next person's path.
+ let state=1021;
+ const roll=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
  for(const e of roads)for(const side of [-1,1]){
-  for(let s=e.from.cut+12+roll()*13;s<e.length-e.to.cut-12;s+=25+roll()*27){
-   const q=sample(e,s);
-   const off=1.136+roll()*.954;
-   if(sidewalkStyle(q,e.w,side)>=2||otherLane(q,e,e.w+5))continue;
-   const b=sample(e,s,side*(e.w+off));
-   const ped={x:b.x,z:b.z,e,side,off,s,dir:roll()>.5?1:-1,rate:.965+roll()*.623,phase:roll()*28,
-    at:Infinity,dye:[0,1,2,3,4,7][floor(roll()*6)]};
-   bystanders.push(ped);putIn(peopleCells,peopleKey(b.x,b.z),ped)
+  let last=-100;
+  for(let s=e.from.cut+12+roll()*8;s<e.length-e.to.cut-11;s+=20.5+roll()*9){
+   const pair=roll()<.32,dir=roll()>.5?1:-1,rate=.965+roll()*.623,phase=roll()*28;
+   for(let lane=0;lane<2;lane++){
+    const home=lane?max(last+17.3,s+(pair?.25:6.3+roll()*8)):s;
+    if(home>e.length-e.to.cut-11)continue;
+    const q=sample(e,home);
+    if(sidewalkStyle(q,e.w,side)>=2||otherLane(q,e,e.w+5))continue;
+    const off=1.045+1.24*lane+roll()*.185;
+    const b=sample(e,home,side*(e.w+off));
+    const together=!lane||pair;
+    const ped={x:b.x,z:b.z,e,side,off,s:home,dir:together?dir:-dir,
+     rate:together?rate:.965+roll()*.623,phase:together?phase+lane*.25:roll()*28,
+     at:Infinity,dye:civDyes[floor(roll()*6)]};
+    bystanders.push(ped);putIn(peopleCells,peopleKey(b.x,b.z),ped);
+    if(lane)last=home
+   }
   }
  }
 }
+
 function clearPeople(){
  falls.length=pedView.length=0;for(const w of bystanders)w.at=Infinity;
  humanBatch.show=footBatch.show=false;
@@ -1694,7 +1776,7 @@ function knockLoose(q,dye,vel,spin,source=null,size=1){
  for(const [a,b,l] of [[3,5,.182],[6,8,.182],[9,11,.318],[12,14,.318],[2,0,.55],[9,14,.38],[12,11,.38],[5,2,.17],[8,2,.17],[2,10,.318],[2,13,.318],[4,7,.215],[10,13,.164],[11,14,.14],[4,0,.20],[7,0,.20],[1,5,.214],[1,8,.214],[0,11,.34],[0,14,.34]])links.push([a,b,l*size,true]);
  if(falls.length>=humanLimit){
   let idx=0,rank=-1;
-  for(let i=0;i<falls.length;i++){const d=falls[i],r=dist(d,player)+(d.asleep?150:0)+(time-d.born)*4;if(r>rank){idx=i;rank=r}}
+  for(let i=0;i<falls.length;i++){const d=falls[i],r=dist(d,player)+(d.asleep?150:0)+(time-d.born)*4-(d.born===time?300:0);if(r>rank){idx=i;rank=r}}
   falls.splice(idx,1)
  }
  const obj={id:++fallID,born:time,source,origin:source?.token,dye,q,prev,links,size,x:com[0],z:com[2],age:0,quiet:0,asleep:false};
@@ -1718,7 +1800,7 @@ function hardContact(v,other,x,z,dv,closing,credit,land=false){
 function throwDriver(v,energy,force=false){
  if(!v.rider||energy<31&&!force||mode!=='play'&&mode!=='replay')return;
  if(v===player&&(!force||mode!=='replay'||feed.reason!=='wreck'))return;
- const seat=v.rider;
+ const crew=v.rider.crew;
  v.rider=null;
  if(v!==player){
   v.task=v.strike=v.target=null;
@@ -1729,22 +1811,34 @@ function throwDriver(v,energy,force=false){
  if(dist(v,player)>142)return;
  const shell={};
  placeChassis(shell,v.x,v.y+v.spring,v.z,v.a,bodyPitch(v),bodyBank(v),v.center,v.toss&&!v.grounded);
- const q=passengerPose(seat,shell.matrix),prior=v.lastCrash&&time-v.lastCrash.t<.13?v.lastCrash:v;
+ const prior=v.lastCrash&&time-v.lastCrash.t<.13?v.lastCrash:v;
  const dx=prior.vx-v.vx,dz=prior.vz-v.vz,delta=hypot(dx,dz);
  const fore=dx*v.fx+dz*v.fz,across=dx*v.rx+dz*v.rz;
- const side=abs(across)>1.25?Math.sign(across):(v.rv||v.spin||0)>0?1:-1;
+ const push=abs(across)>1.25?Math.sign(across):(v.rv||v.spin||0)>0?1:-1;
  const dir=abs(fore)>2?Math.sign(fore):(v.v< -2?-1:1);
- const carry=delta>1?.86:.68,sideKick=side*(abs(across)>4?2.1:3.85);
- let vx=prior.vx*carry+v.rx*sideKick+v.fx*dir*4.4;
- let vz=prior.vz*carry+v.rz*sideKick+v.fz*dir*4.4;
- const k=min(1,36/max(1,hypot(vx,vz)));
- const toss=clamp(3.55+.079*energy+.055*min(32,delta)+max(0,v.vy)*.25,5.4,11.25);
- const spin=clamp(energy*.084+abs(v.rv)*.26,3.5,8.2);
- // Angular impulse in world coordinates, independent of road heading.
- const omega=[v.rx*dir*spin*.84+v.fx*side*spin*.58,clamp(prior.spin+side*1.8,-5,5),v.rz*dir*spin*.84+v.fz*side*spin*.58];
- const body=knockLoose(q,seat.dye,[vx*k,toss,vz*k],omega,v,seat.size);
- body.leaving=true
+ const carry=delta>1?.86:.68;
+ const launch=clamp(3.55+.079*energy+.055*min(32,delta)+max(0,v.vy)*.25,5.4,11.25);
+ const speed=clamp(energy*.084+abs(v.rv)*.26,3.5,8.2);
+ for(const seat of crew){
+  const q=passengerPose(seat,shell.matrix),hip=q[0];
+  const side=crew.length===1?push:seat.side;
+  const yaw=clamp(prior.spin,-3,3),rear=seat.row;
+  const outward=crew.length===1?push*(abs(across)>4?2.1:3.85):
+   clamp(across*.105,-2.4,2.4)+side*(rear?4.9:3.28);
+  // Angular velocity acts at the actual seat offset. Front and rear rows
+  // keep separate trajectories even in a square-on hit with no initial yaw.
+  const along=dir*(rear?-1.38:4.4);
+  const vx=prior.vx*carry+v.rx*outward+v.fx*along+yaw*(hip[2]-v.z);
+  const vz=prior.vz*carry+v.rz*outward+v.fz*along-yaw*(hip[0]-v.x);
+  const factor=min(1,36/max(1,hypot(vx,vz)));
+  const toss=launch+(crew.length>1?rear*.94+side*.36:0);
+  const spin=speed*(rear?.81:1),pitch=dir*(rear?-.68:.84);
+  const omega=[(v.rx*pitch+v.fx*side*.58)*spin,clamp(prior.spin+side*1.8,-5,5),(v.rz*pitch+v.fz*side*.58)*spin];
+  const body=knockLoose(q,seat.dye,[vx*factor,toss,vz*factor],omega,v,seat.size);
+  body.leaving=true;body.slot=seat.slot
+ }
 }
+
 
 // A low bumper box and an inset roof box follow pitch, roll and terrain.
 // Cache only near a person. This uses the same pose as the rendered car.
@@ -1817,11 +1911,14 @@ function bodySweep(v,h,x,y,z,dx,dy,dz,r,dt){
 function walkContacts(dt=1/60){
  localWalks(player);
  for(const b of pedView){
-  if(b.at<=time||dist(b,player)>86)continue;
-  const w=walking(b,time),size=b.dye===1||b.dye===4?.919:1;
+  if(b.at<=time||(b.x-player.x)**2+(b.z-player.z)**2>94*94)continue;
+  let w;
+  const size=b.dye===1||b.dye===4?.919:1;
   let best=Infinity,car=null,nx=0,nz=0,speed=0,level=0,kickX=0,kickZ=0,wx=0,wz=0;
   for(const v of active){
-   if(!v.live||abs(v.x-w.x)>5||abs(v.z-w.z)>5||v.y>3.4)continue;
+   if(!v.live||abs(v.x-b.x)>16||abs(v.z-b.z)>16||v.y>3.4)continue;
+   if(!w)w=walking(b,time);
+   if(abs(v.x-w.x)>5||abs(v.z-w.z)>5)continue;
    const h=humanHull(v),base=altitude(w.x,w.z)+.162;
    const prev=walking(b,time-dt);
    wx=(w.x-prev.x)/dt;wz=(w.z-prev.z)/dt;
@@ -1965,7 +2062,9 @@ function crowdStep(dt){
 function castTape(){
  return falls.map(d=>{
   if(d.asleep&&d.still)return d.still;
-  const view={id:d.id,dye:d.dye,size:d.size,x:d.x,z:d.z,q:d.q.map(p=>p.slice())};
+  const points=new Float32Array(45);
+  for(let j=0;j<15;j++)points.set(d.q[j],j*3);
+  const view={id:d.id,dye:d.dye,size:d.size,x:d.x,z:d.z,points};
   if(d.asleep)d.still=view;
   return view
  })
@@ -1981,11 +2080,12 @@ function buildCast(){
 const hMix=(a,b,f)=>[lerp(a[0],b[0],f),lerp(a[1],b[1],f),lerp(a[2],b[2],f)];
 const hPush=(a,b,k)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
 const hDir=(a,b)=>norm([b[0]-a[0],b[1]-a[1],b[2]-a[2]]);
-const hSides=[[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[0,1,2,3],[4,5,6,7]];
+// Outward winding: skip hidden surfaces before adding them to the GPU stream.
+const hSides=[[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0],[0,1,2,3],[4,7,6,5]];
 const hCorners=Array.from({length:8},()=>[0,0,0]);
 function hCell(a,b,w,d,x,z,c,end=1){
  const pos=hCorners,M=humanBatch,t=M.data;
- if(M.used+432>t.length)return;
+ if(M.used+72>t.length)return;
  for(let i=0;i<8;i++){
   const u=(i===1||i===2||i===5||i===6?w:-w)*(i>3?end:1);
   const v=(i%4<2?-d:d)*(i>3?end:1),center=i>3?b:a;
@@ -1995,7 +2095,10 @@ function hCell(a,b,w,d,x,z,c,end=1){
  for(const f of hSides){
   const A=pos[f[0]],B=pos[f[1]],C=pos[f[2]],D=pos[f[3]];
   const X=B[0]-A[0],Y=B[1]-A[1],Z=B[2]-A[2],x=D[0]-A[0],y=D[1]-A[1],z=D[2]-A[2];
-  const i=Y*z-Z*y,j=Z*x-X*z,k=X*y-Y*x,mag=1/(sqrt(i*i+j*j+k*k)||1);
+  const i=Y*z-Z*y,j=Z*x-X*z,k=X*y-Y*x;
+  if(i*(cam.x-A[0])+j*(cam.y-A[1])+k*(cam.z-A[2])<=0)continue;
+  if(M.used+72>t.length)return;
+  const mag=1/(sqrt(i*i+j*j+k*k)||1);
   for(let n=0;n<6;n++){
    const p=n===0||n===3?A:n===1?B:n===5?D:C;
    let r=M.used;M.used+=12;
@@ -2014,7 +2117,7 @@ function hShade(p,w,d){
   A[r+3]=.105;A[r+4]=.091;A[r+5]=.083;A[r+6]=u;A[r+7]=v;A[r+8]=8
  }
 }
-function hDraw(q,dye,scale,detail,seated=false,loose=false){
+function hDraw(q,dye,scale,detail,loose=false){
  const [skin,hair,coat,tee,trousers,shoes]=castColors[dye],bob=dye===1||dye===4||dye===7;
  const Y=hDir(q[0],q[1]),Z=norm(cross(hDir(q[3],q[6]),Y)),X=cross(Y,Z);
  const shift=(p,a,b=0,c=0)=>[p[0]+scale*(a*X[0]+b*Y[0]+c*Z[0]),p[1]+scale*(a*X[1]+b*Y[1]+c*Z[1]),p[2]+scale*(a*X[2]+b*Y[2]+c*Z[2])];
@@ -2025,7 +2128,7 @@ function hDraw(q,dye,scale,detail,seated=false,loose=false){
  }
  // The waist, collar and fringe remain distinct at chase-camera scale.
  torso(q[0],0,-.047,.508,0,bob?.167:.185,.122,coat,1.13);
- if(detail||!seated)torso(q[0],0,.006,.508,-.138,bob?.046:.063,.009,tee,.94);
+ if(detail)torso(q[0],0,.006,.508,-.138,bob?.046:.063,.009,tee,.94);
  torso(q[2],0,-.154,.121,-.024,.145,.134,skin,1.044);
  torso(q[2],0,.077,.186,-.006,.165,.156,hair,.88);
  if(bob||detail){
@@ -2041,9 +2144,8 @@ function hDraw(q,dye,scale,detail,seated=false,loose=false){
   if(detail){
    limb(q[j],q[j+1],.089,coat,.897);limb(q[j+1],q[j+2],.079,coat,.86);
    limb(q[j+2],hMix(q[j+1],q[j+2],1.38),.054,skin,.86)
-  }else if(!seated)limb(q[j],q[j+2],.081,coat,.86);
-  if(seated)continue;
-  if(!detail&&!loose){limb(q[k],q[k+2],.106,trousers,.73);continue}
+  }else limb(q[j],q[j+2],.081,coat,.86);
+  if(!detail){limb(q[k],q[k+2],.106,trousers,.73);continue}
   limb(q[k],q[k+1],.104,trousers,.902);
   limb(q[k+1],q[k+2],.094,trousers,.82);
   if(loose){
@@ -2053,7 +2155,7 @@ function hDraw(q,dye,scale,detail,seated=false,loose=false){
   }else torso(q[k+2],0,-.082,.021,-.044,.085,.151,shoes,.93);
   if(!loose&&detail)hShade(q[k+2],.51,.48)
  }
- if(!seated){if(loose){hShade(q[1],1.18,1);hShade(q[0],1,.87)}else if(!detail)hShade(q[0],1.06,.849)}
+ if(loose){hShade(q[1],1.18,1);hShade(q[0],1,.87)}
 }
 function closeToView(p,limit){
  const x=p.x-cam.x,z=p.z-cam.z,d=x*x+z*z;
@@ -2062,41 +2164,95 @@ function closeToView(p,limit){
  if(along< -4||abs(x*cam.right[0]+z*cam.right[2])>max(0,along)*W*.5/cam.F+5+abs(cam.y-altitude(p.x,p.z))*.62)return Infinity;
  return sqrt(d)
 }
+// Outside close range, four rigid limbs articulate about the shoulder
+// and hip. No full joint arrays are built for this level of detail.
+function streetFigure(b,w,mid){
+ const dye=b.dye,[skin,hair,coat,tee,pants]=castColors[dye];
+ const s=dye===1||dye===4?.919:1;
+ const c=cos(w.a),r=sin(w.a),X=[c,0,-r],Z=[r,0,c];
+ const base=altitude(w.x,w.z)+.162,wave=sin(w.phase);
+ const pos=(x,y,z)=>[w.x+(x*c+z*r)*s,base+y*s,w.z+(z*c-x*r)*s];
+ const body=(x,y,z,a,h,d,ink,end=1)=>hCell(pos(x,y,z),pos(x,y+h,z),a*s,d*s,X,Z,ink,end);
+ body(0,.828,0,.185,.55,.128,coat,1.13);
+ body(0,1.411,-.02,.146,.323,.14,skin);
+ body(0,1.688,.012,.171,.117,.165,hair,.9);
+ if(mid){
+  body(0,.871,-.139,.052,.494,.009,tee);
+  body(0,1.483,.135,.158,.26,.062,hair);
+  body(0,1.344,0,.075,.105,.079,skin)
+ }
+ for(let side=-1;side<=1;side+=2){
+  const f=side*wave;
+  hCell(pos(.26*side,.8,-.07+.235*f),pos(.215*side,1.335,0),.073*s,.081*s,X,Z,coat,1.2);
+  hCell(pos(.128*side,.052,-.27*f),pos(.098*side,.88,0),.0864*s,.0896*s,X,Z,pants,1.25)
+ }
+ hShade([w.x,base,w.z],1.02,.856)
+}
+
+const poseScratch=Array.from({length:15},()=>[0,0,0]),cabinViews=[];
+function replayJoints(body,next,u){
+ for(let j=0;j<15;j++)for(let k=0;k<3;k++){
+  const i=j*3+k;
+  poseScratch[j][k]=next?lerp(body.points[i],next.points[i],u):body.points[i]
+ }
+ return poseScratch
+}
 function castScene(p,stamp,sample=null){
  const M=humanBatch,S=footBatch;M.used=S.used=0;
  const f=sample?(sample.u>=.99999?sample.y:sample.x):null;
- const bodies=f?f.people:falls;
+ const bodies=f?f.people:falls,mirror=!!viewport;
+ const room=()=>floor((M.data.length-M.used)/36);
+ let people=0,seated=0,rich=0,drawn=0;
  for(const body of bodies){
-  const d=closeToView(body,83);if(d===Infinity)continue;
+  const d=closeToView(body,mirror?41:83);if(d===Infinity)continue;
   const next=f&&f!==sample.y&&sample.y.people.find(o=>o.id===body.id);
-  const q=next?body.q.map((v,i)=>hMix(v,next.q[i],sample.u)):body.q;
-  hDraw(q,body.dye,body.size,d<32,false,true)
+  const q=f?replayJoints(body,next,sample.u):body.q;
+  const detail=!mirror&&d<30&&room()>3650;
+  hDraw(q,body.dye,body.size,detail,true);drawn++
  }
- localWalks(p);let people=0,seated=0,rich=0;
- pedViews.length=0;
+ const looseCost=M.used;
+ // Sort cars by camera distance. Reserve enough triangles for every
+ // seat before starting a cabin, including one in a parked wreck.
+ cabinViews.length=0;
+ const addCar=(m,r)=>{
+  if(!r||!m.show||!m.matrix)return;
+  const d=dist(m,cam);
+  if(d>(mirror?16:40))return;
+  cabinViews.push({m,r,d})
+ };
+ if(!mirror)addCar(heroCar,p.rider);
+ for(let i=0;i<cars.length;i++)addCar(cars[i].model,f?f.traffic[i]?.rider:cars[i].rider);
+ for(const m of wreckViews)if(m.show)addCar(m,m.passenger);
+ cabinViews.sort((a,b)=>a.d-b.d);
+ for(const {m,r,d} of cabinViews){
+  const n=r.crew.length;
+  if(seated+n>(mirror?18:64))break;
+  const budget=room()-(mirror?540:1450);
+  if(budget<30*n)break;
+  const level=!mirror&&d<14&&budget>150*n&&M.used-looseCost<950*36?2:
+   !mirror&&d<25&&budget>70*n&&M.used-looseCost<1460*36?1:0;
+  drawCabin(m,r,level);seated+=n
+ }
+ const cabinCost=M.used-looseCost;
+ localWalks(p);pedViews.length=0;
  for(const b of pedView){
   if(b.at<=stamp)continue;
-  const d=closeToView(b,viewport?46:93);if(d!==Infinity)pedViews.push({b,d})
+  const d=closeToView(b,mirror?49:101);
+  if(d!==Infinity)pedViews.push({b,d})
  }
  pedViews.sort((a,b)=>a.d-b.d);
  for(const {b,d} of pedViews){
-  if(people>=(viewport?7:22)||M.used>3470*36)break;
-  const w=walking(b,stamp),high=!viewport&&d<31&&rich++<9;
-  hDraw(walkPose(b,w,p),b.dye,b.dye===1||b.dye===4?.919:1,high);people++
+  if(people>=(mirror?13:44)||room()<70)break;
+  const w=walking(b,stamp);
+  if(!mirror&&d<25&&rich<10&&room()>300){
+   hDraw(walkPose(b,w,p),b.dye,b.dye===1||b.dye===4?.919:1,true);rich++
+  }else streetFigure(b,w,!mirror&&d<45&&room()>140);
+  people++
  }
- const driver=(m,r,always=false)=>{
-  if(!r||!m.show||!m.matrix||seated>=18||M.used>5460*36)return;
-  const d=dist(m,cam);if((d>39&&!always)||viewport&&d>14)return;
-  if(d<16&&M.used<5300*36)interior(m,r);
-  hDraw(passengerPose(r,m.matrix),r.dye,r.size,d<15,true);seated++
- };
- if(!viewport)driver(heroCar,p.rider,true);
- for(let i=0;i<cars.length;i++)driver(cars[i].model,f?f.traffic[i]?.rider:cars[i].rider);
- for(const m of wreckViews)if(m.show)driver(m,m.passenger);
  for(const o of [M,S]){
   o.show=o.used>0;o.dirty=o.show;o.vertexCount=o.used/12
  }
- M.walkers=people;M.occupied=seated
+ M.walkers=people;M.occupied=seated;M.loose=drawn;M.looseTris=looseCost/36;M.cabinTris=cabinCost/36
 }
 
 function build(){
