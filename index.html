@@ -226,6 +226,72 @@ body #editBack{top:calc(var(--boost-band) + var(--hud-depth))}
 #optionsEdit.selected button:last-child{background:#304151;border-radius:0 6px 6px 0}
 
 
+#replayDeck,#skipFilm{--rcx:max(3.7vw,env(safe-area-inset-left),env(safe-area-inset-right));--rcy:max(4.4vh,env(safe-area-inset-top));--rch:clamp(36px,9vh,50px);--rcsize:clamp(11px,2.95vh,19px)}
+#replayDeck{position:absolute;inset:0;pointer-events:none;--lens:#ffe047;--rec:#ff493b;--glass:rgba(6,15,24,.9);font-weight:900;background:linear-gradient(#040d1b49,transparent 22%,transparent 72%,#02081395)}
+#skipFilm,#eventJump,#recBadge>div{border:1px solid #d0e1fd42;border-radius:6px;background:#08131fee;box-shadow:0 3px 8px #01041030;height:var(--rch);min-height:var(--rch);font-size:var(--rcsize);font-style:italic;letter-spacing:.045em}
+#skipFilm{right:var(--rcx);top:var(--rcy);padding:0;width:6.4em;gap:.42em}
+#skipFilm svg{stroke-width:3}
+#recBadge{position:absolute;left:var(--rcx);top:var(--rcy);font-size:var(--rcsize);max-width:51vw}
+#recBadge>div{display:flex;align-items:center;width:max-content;gap:.82em;padding:0 1.05em;border-left:4px solid var(--lens);font-weight:900}
+#recBadge i{display:block;width:.65em;height:.65em;background:var(--rec);box-shadow:0 0 8px #fa342652;border-radius:50%}
+#recBadge em{color:var(--lens);font-size:.89em;border-left:1px solid #879eba7d;padding-left:.92em}
+#recInfo{display:block;margin:.65em 0 0 .29em;font:italic 900 .87em Arial,sans-serif;letter-spacing:.06em;text-shadow:#061121 0 1px 2px,#061121 1px 1px 4px,#061121 0 0 5px}
+#eventJump{position:absolute;right:calc(var(--rcx) + 7em);top:var(--rcy);gap:.76em;padding:0 .93em;color:#ff9f7a}
+#eventJump i{width:.52em;height:.52em;transform:rotate(45deg);background:#ff7846}
+#eventJump b{font-variant-numeric:tabular-nums;min-width:3.9em;color:white;text-align:right}
+#replayStrip{position:absolute;bottom:max(3.2vh,env(safe-area-inset-bottom));left:var(--rcx);right:var(--rcx);max-width:1150px;margin:auto;font-size:clamp(10.5px,min(1.5vw,3.1vh),17px)}
+#cameraRow{display:flex;background:var(--glass);border:1px solid #adc3d54a;border-radius:9px;box-shadow:0 4px 14px #03081065;padding:3px;gap:3px;height:clamp(48px,12.7vh,74px)}
+#camButtons{display:grid;grid-template-columns:.9fr .87fr 1fr 1fr 1fr 1fr 1fr;gap:3px;flex:1}
+#cameraRow button{gap:.5em;position:relative;border-radius:6px;text-transform:uppercase;line-height:1.06;font-style:italic;font-weight:900;color:#e2eaf3}
+#cameraRow button span{text-align:left}
+#cameraRow button svg{width:1.8em;height:1.8em;stroke-width:2;fill:none}
+#cameraRow small{display:block;font-size:.8em;letter-spacing:.09em;margin-top:.23em}
+#cameraRow [data-cam^="police"]{color:#86d6ff}
+#cameraRow [data-cam^="civil"]{color:#ffd4a2}
+#cameraRow [aria-pressed="true"]{background:var(--y);color:#091526;box-shadow:inset 0 -2px #e8a319}
+#cameraRow [data-onair="true"]:not([aria-pressed="true"]){background:#273444}
+#cameraRow [data-onair="true"]:not([aria-pressed="true"]):after{content:"";position:absolute;left:34%;right:34%;bottom:0;background:var(--y);height:2px}
+#playFilm{width:clamp(44px,6.1vw,72px);background:#223346}
+#replayDeck button:active,#skipFilm:active{filter:brightness(1.25);transform:scale(.97)}
+#seekTrack{height:clamp(30px,7.8vh,40px);position:relative;margin:0 7px;pointer-events:auto;cursor:pointer}
+#seekTrack i,#seekTrack i:before,#seekTrack b,#seekTrack em{display:block;position:absolute;top:50%;transform:translateY(-50%)}
+#seekTrack i{width:100%;height:4px;background:#a9bacac2;border-radius:3px;box-shadow:0 0 5px #02070f}
+#seekTrack i:before{content:"";width:var(--pt,0%);height:4px;border-radius:3px;background:var(--y)}
+#seekTrack b{height:10px;width:10px;left:var(--loss,55%);transform:translate(-50%,-50%) rotate(45deg);background:#ff6e39;border:1px solid #3c1923}
+#seekTrack em{left:var(--pt,0%);width:13px;height:13px;border-radius:50%;transform:translate(-50%,-50%);background:white;box-shadow:0 0 0 2px #10162270}
+#seekFilm{margin:0;position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;pointer-events:auto}
+#seekTrack:focus-within i{outline:1px solid #ffffffa1;outline-offset:2px}
+#recSpeed{position:absolute;top:var(--rcy);left:49%;transform:translateX(-50%);height:var(--rch);display:flex;align-items:center;gap:.5em;font-size:var(--rcsize);font-style:italic;letter-spacing:.02em;text-shadow:0 1px 4px #04101d,0 0 5px #061627,0 0 7px #0008}
+#recKph{font-size:1.47em;font-variant-numeric:tabular-nums}
+#recSpeed span{font-size:.87em}
+#recHp{margin-left:.5em;color:#ffe259}
+#recHp:empty{display:none}
+#filmView{position:absolute;inset:0;width:100%;height:100%}
+#replayDeck.clean{background:none}
+#replayDeck.clean>:not(#filmView),#replayDeck.clean+#skipFilm{display:none}
+#cameraRow button small{font-size:.88em}
+@media(max-width:795px){.rcLong{display:none}}
+@media(max-width:630px),(max-aspect-ratio:3/2){#recSpeed{display:none}}
+@media(max-aspect-ratio:16/9){.rcLong{display:none}}
+@media(max-width:710px),(max-height:345px){
+ #cameraRow{gap:1px;padding:2px;height:47px}
+ #camButtons{gap:1px}
+ #cameraRow button{gap:.28em}
+ #cameraRow button svg{height:1.48em;width:1.48em}
+ #cameraRow button[data-cam^=police] svg,#cameraRow button[data-cam^=civil] svg{display:none}
+ #cameraRow button span{text-align:center}
+ #cameraRow button small{font-size:.86em}
+ #cameraRow [data-cam="street"],#cameraRow [data-cam="heli"],#cameraRow [data-cam="auto"]{flex-direction:column;gap:.1em}
+ #replayStrip{font-size:10.5px}
+ #recInfo{font-size:10px}
+}
+@media(max-width:540px){
+ #eventLabel{display:none}
+ #recBadge>div{gap:.5em;padding:0 .55em}
+ #recBadge em{font-size:.85em;padding-left:.5em}
+ #cameraRow button{font-size:9.5px}
+}
+
 </style>
 </head><body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
@@ -295,6 +361,35 @@ body #editBack{top:calc(var(--boost-band) + var(--hud-depth))}
  <div id="dialogEdit" hidden><section><div id="modHead"><h2></h2><button id="modClose" aria-label="Close dialog"></button></div><div id="contents"></div></section></div>
  <input id="importFile" type="file" accept=".json,application/json" hidden>
 </div>
+<section id="replayDeck" aria-label="Pursuit replay" hidden>
+ <button id="filmView" aria-label="Hide replay controls" tabindex="-1"></button>
+ <svg width="0" height="0" style="position:absolute;visibility:hidden"><defs>
+  <symbol id="rcAuto" viewBox="0 0 28 24"><path d="m3 11 1.5-6h20l-1.5 6zM11 5l-4 6m10-6-4 6m10-6-4 6M3 11v10h21V11"/><path stroke="none" fill="currentColor" d="M12 13v6l5-3z"/></symbol>
+  <symbol id="rcAir" viewBox="0 0 28 24"><path d="m2 5 2 6 7 2 3 4h9a3 3 0 0 0 2-5l-5-4h-7L9 9H5M16 8V4M8 4h17M14 21h10l2-1m-8-3v4m1-13v5h6"/></symbol>
+  <symbol id="rcLaw" viewBox="0 0 24 24"><path d="M12 2 3 5v6c0 5 4 9 9 11 5-2 9-6 9-11V5z"/><path stroke="none" fill="currentColor" d="m12 6 1.6 3.4 3.9.5-2.8 2.6.7 3.8-3.4-1.8-3.4 1.8.7-3.8-2.8-2.6 3.9-.5z"/></symbol>
+  <symbol id="rcCar" viewBox="0 0 24 24"><path d="M3 18V12L6 5h12l3 7v6zM3 11h18M3 10l-2-1m20 1 2-1M5 18v2m14-2v2M6 14h2m8 0h2"/></symbol>
+  <symbol id="rcStreet" viewBox="0 0 24 24"><path d="M1 12Q12-4 23 12 12 28 1 12Z"/><circle cx="12" cy="12" r="4"/></symbol>
+ </defs></svg>
+ <div id="recBadge"><div><i></i><b id="recName">AIR 03</b><em id="recLens">HELICOPTER</em></div><span id="recInfo"></span></div>
+ <div id="recSpeed"><b id="recKph"></b><span>KM/H</span><em id="recHp"></em></div>
+ <button id="eventJump" title="Jump to the moment of defeat" aria-label="Jump to impact or bust"><i></i><span id="eventLabel">IMPACT</span> <b id="filmTime">−10.0</b></button>
+ <div id="replayStrip">
+  <div id="seekTrack"><i></i><b></b><em></em><input aria-label="Replay position" id="seekFilm" type="range" min="0" max="18000" step="1" value="0"></div>
+  <div id="cameraRow">
+   <button id="playFilm" title="Pause or play" aria-label="Pause replay"><svg viewBox="0 0 24 24"><path id="playGlyph" fill="currentColor" stroke="none" d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button>
+   <div id="camButtons" role="group" aria-label="Replay cameras">
+    <button data-cam="auto" aria-label="Automatic camera cuts"><svg><use href="#rcAuto"/></svg>Auto</button>
+    <button data-cam="heli" aria-label="Helicopter"><svg><use href="#rcAir"/></svg>Heli</button>
+    <button data-cam="policeF" aria-label="Police front dashcam"><svg><use href="#rcLaw"/></svg><span>Police<small>Front</small></span></button>
+    <button data-cam="policeR" aria-label="Police rear dashcam"><svg><use href="#rcLaw"/></svg><span>Police<small>Rear</small></span></button>
+    <button data-cam="civilF" aria-label="Civilian front dashcam"><svg><use href="#rcCar"/></svg><span>Civ<span class="rcLong">ilian</span><small>Front</small></span></button>
+    <button data-cam="civilR" aria-label="Civilian rear dashcam"><svg><use href="#rcCar"/></svg><span>Civ<span class="rcLong">ilian</span><small>Rear</small></span></button>
+    <button data-cam="street" aria-label="Bystander at street level"><svg><use href="#rcStreet"/></svg>Street</button>
+   </div>
+  </div>
+ </div>
+</section>
+
 <button id="skipFilm" hidden>SKIP <svg><use href="#advance"/></svg></button>
 <button id="editBack" hidden>Studio</button>
 
@@ -579,7 +674,12 @@ function resize(){
 }
 function cameraFrame(){
  cam.sun=lightDirection();
- cam.y+=altitude(cam.x,cam.z);cam.look[1]+=altitude(cam.look[0],cam.look[2]);cam.eye=[cam.x,cam.y,cam.z];cam.dir=norm(sub(cam.look,cam.eye));cam.right=norm(cross(cam.dir,[0,1,0]));cam.up=cross(cam.right,cam.dir);cam.F=H*.5/Math.tan(cam.fov*PI/360)
+ cam.y+=altitude(cam.x,cam.z);cam.look[1]+=altitude(cam.look[0],cam.look[2]);cam.eye=[cam.x,cam.y,cam.z];cam.dir=norm(sub(cam.look,cam.eye));cam.right=norm(cross(cam.dir,[0,1,0]));cam.up=cross(cam.right,cam.dir);
+ if(mode==='replay'&&cam.rollAngle){
+  const c=cos(cam.rollAngle),s=sin(cam.rollAngle);
+  cam.right=cam.right.map((v,i)=>v*c+cam.up[i]*s);cam.up=cross(cam.right,cam.dir)
+ }
+ cam.F=H*.5/Math.tan(cam.fov*PI/360)
 }
 function project(x,y,z){
  y+=altitude(x,z);x-=cam.x;y-=cam.y;z-=cam.z;
@@ -601,7 +701,7 @@ function threeEngine(T){
   o.gpu=buf;const m=new T.Mesh(g,mat);m.matrixAutoUpdate=false;m.frustumCulled=false;o.mesh=m;if(o.ride)m.onBeforeRender=()=>{uni.wheelTravel.value.fromArray(o.ride);mat.uniformsNeedUpdate=true};scene.add(m)
  }
  return {resize(){renderer.setSize(Math.round(W*ratio*quality),Math.round(H*ratio*quality),false)},draw(){
- camera.position.fromArray(cam.eye);camera.lookAt(...cam.look);camera.aspect=W/H;camera.fov=cam.fov;camera.near=['edit','replay','caught'].includes(mode)?.9:.09;camera.updateProjectionMatrix();
+ camera.position.fromArray(cam.eye);camera.up.fromArray(cam.up);camera.lookAt(...cam.look);camera.aspect=W/H;camera.fov=cam.fov;camera.near=['edit','replay','caught'].includes(mode)&&!cam.groundLens?.9:.09;camera.updateProjectionMatrix();
  if(viewport){camera.projectionMatrix.elements[0]*=-1;renderer.setScissorTest(true);renderer.setViewport(...viewport);renderer.setScissor(...viewport)}else{renderer.setScissorTest(false);renderer.setViewport(0,0,screen.width,screen.height)}
  if(gradeDirty){terrainTex.needsUpdate=true;gradeDirty=false}uni.climate.value.fromArray(skySettings());uni.tilt.value.set(roll,pitchLoad);uni.sun.value.fromArray(cam.sun);uni.effects.value.fromArray(cam.effect);
  for(const o of renderables){const m=o.mesh;m.visible=o.show;if(o.show){
@@ -641,7 +741,7 @@ function offlineEngine(){
  if(viewport){gl.enable(gl.SCISSOR_TEST);gl.scissor(...viewport);gl.viewport(...viewport)}else{gl.disable(gl.SCISSOR_TEST);gl.viewport(0,0,screen.width,screen.height)}
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  const f=2*cam.F/H,r=cam.right,v=cam.up,d=cam.dir;
- const editing=mode==="edit"||mode==="replay"||mode==="caught";
+ const editing=(mode==="edit"||mode==="replay"||mode==="caught")&&!cam.groundLens;
  gl.uniformMatrix4fv(pm,false,[(viewport?-1:1)*f*H/W,0,0,0,0,f,0,0,0,0,editing?-1.00128654:-1.00012858,-1,0,0,editing?-1.80115789:-.18001157,0]);
  if(gradeDirty){gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,640,640,0,gl.RGBA,gl.UNSIGNED_BYTE,gradePixels);gl.activeTexture(gl.TEXTURE0);gradeDirty=false}
  gl.uniform4fv(airLoc,skySettings());gl.uniform2f(tilt,roll,pitchLoad);gl.uniform3fv(cp,cam.eye);gl.uniform3fv(su,cam.sun);gl.uniform4fv(ef,cam.effect);
@@ -3320,6 +3420,7 @@ function chaosStep(dt){
 }
 
 function chassis(v,x,z,a,speed){
+ if(v!==player)v.token=++dashSerial;
  damageReset(v);v.lastDrive=speed;
  const hero=v===player,m=hero?1315:v.kg;
  Object.assign(v,{x,z,a,v:speed,vx:-sin(a)*speed,vz:-cos(a)*speed,spin:0,yaw:0,hit:0,stun:0,shunt:0,wallDrag:0,mass:m,inv:1/m,ii:1/(m*(hero?2.44:.412*(v.L*v.L+v.w*v.w))),length:hero?2.31:v.L,width:hero?1.016:v.w+.032,stuck:0,back:0,live:true,clipped:0,near:false,skid:0});
@@ -5210,7 +5311,8 @@ $('map').onclick=()=>{if(mode==='map'&&mapReturn==='home'&&startRoad)start();els
 function setMode(value){
  if(inStudio&&value==='home')value='edit';
  $('studio').hidden=value!=='edit';$('tools').hidden=value==='edit'||value==='replay';
- $('skipFilm').hidden=value!=='replay';
+ $('skipFilm').hidden=$('replayDeck').hidden=value!=='replay';
+ if(value!=='replay'){film.drag=null;cam.rollAngle=0;cam.groundLens=false}
  $('replayAgain').hidden=value!=='caught'||!feed.summary;
  $('editBack').hidden=!inStudio||value!=='play';
  mode=value;release();
@@ -5248,14 +5350,14 @@ function pause(){
 // Rolling telemetry buffer. Position samples and damage event references are
 // independent of the live AI. Rewatching a pursuit never simulates it again.
 const feed={past:[],tape:[],next:0,first:0,loss:0,end:0,position:0,reason:'',yaw:0,summary:null};
-const flightRate=24,tailSeconds=3;
+const flightRate=24,tailSeconds=8;
 function resetFeed(){
  feed.past.length=feed.tape.length=0;feed.next=0;feed.summary=null;feed.reason='';
  $('replayAgain').hidden=$('skipFilm').hidden=true
 }
 function recordFrame(stamp){
  const p=player;
- const vehicle=v=>({x:v.x,y:v.y+v.spring,z:v.z,a:v.a,pitch:bodyPitch(v),bank:bodyBank(v),air:v.toss?!v.grounded:v===p?v.air:!v.grounded,skin:v.skin,wreck:v.wreck,fire:v.fire,broken:v.broken,brk:v.brk,stun:v.stun});
+ const vehicle=v=>({token:v.token,x:v.x,y:v.y+v.spring,z:v.z,a:v.a,pitch:bodyPitch(v),bank:bodyBank(v),air:v.toss?!v.grounded:v===p?v.air:!v.grounded,skin:v.skin,wreck:v.wreck,fire:v.fire,broken:v.broken,brk:v.brk,stun:v.stun});
  const frame={t:stamp,age,hero:vehicle(p),speed:hypot(p.vx,p.vz),hp:p.hp,dust:dustClouds.map(o=>({...o})),traffic:[],sites:[],pieces:[],roadblocks:[],barrels:[],smoke:[],flames:[],sparks:[]};
  for(let i=0;i<cars.length;i++){
   const v=cars[i];
@@ -5292,7 +5394,7 @@ function restoreSkin(m,skin){
  m.applied=skin
 }
 // Continue momentum, smoke, secondary impacts and settling wrecks with inputs
-// and scoring disabled. Do this once, then keep the three seconds on tape.
+// and scoring disabled. Do this once, then keep the eight seconds on tape.
 function aftermath(){
  const p=player,save={time,age,score,takedowns,wreckTotal,pileup,bestChain,kms,heat,focusTime};
  const nearby=cars.concat(closeWrecks).filter(v=>v.live&&dist(v,p)<141);
@@ -5348,11 +5450,11 @@ function beginFlight(high){
  feed.summary={high,report:tally(),points:floor(score)};
  feed.tape=feed.past.slice();feed.first=max(0,time-10);feed.loss=time;feed.end=time+tailSeconds;
  feed.yaw=feed.tape[0].hero.a+.47;
- setMode('replay');aftermath();playFlight()
+ setMode('replay');aftermath();directReplay();playFlight()
 }
 function playFlight(){
  if(!feed.summary)return;
- feed.position=feed.first;
+ feed.position=feed.first;startDeck();
  setMode('replay');refresh=true
 }
 function endFlight(){
@@ -5371,7 +5473,7 @@ function sampleTape(t){
  return {x,y,u}
 }
 function mixPose(a,b,u){
- if(!b||abs(a.x-b.x)+abs(a.z-b.z)>9)return a;
+ if(!b||a.token!==b.token||abs(a.x-b.x)+abs(a.z-b.z)>9)return a;
  const v={...a,x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u),z:lerp(a.z,b.z,u),a:a.a+wrap(b.a-a.a)*u};
  if('pitch'in a){v.pitch=a.pitch+wrap(b.pitch-a.pitch)*u;v.bank=a.bank+wrap(b.bank-a.bank)*u}
  else{v.b=lerp(a.b,b.b,u);v.c=lerp(a.c,b.c,u)}
@@ -5384,6 +5486,7 @@ function airSubject(t){
  return mixPose(x.hero,y.hero,u)
 }
 function airCamera(p,t){
+ cam.rollAngle=0;cam.groundLens=false;
  const elapsed=t-feed.first,tail=smooth(t,feed.loss,feed.end);
  const held=airSubject(t-.105),previous=airSubject(t-.33);
  const start=smooth(elapsed,0,.36),phase=elapsed+.78*sin(feed.loss*.57)+.3;
@@ -5406,22 +5509,241 @@ function airCamera(p,t){
  return h
 }
 
+// All replay shots share one time base. A generation number distinguishes
+// a recorded vehicle from a later unit issued the same slot in the fleet.
+let dashSerial=0;
+const film={choice:'auto',paused:false,drag:null,lock:null,cuts:[],posts:[],live:'heli',source:-1};
+const camButtons=Array.from($('camButtons').children);
+function filmFrame(t){
+ const q=sampleTape(clamp(t,feed.first,feed.end));
+ return q.u>=.99999?q.y:q.x
+}
+function sourcePose(frame,slot,token){
+ const v=frame.traffic[slot];
+ if(v&&v.token===token)return v;
+ return frame.sites.find(o=>o.src===slot&&o.token===token)
+}
+function seesAction(frame,i,rear,strict,a=frame.traffic[i]){
+ const p=frame.hero;
+ if(!a||strict&&a.wreck||cos(a.bank)*cos(a.pitch)<.63||a.y<-.18)return -Infinity;
+ const dx=p.x-a.x,dz=p.z-a.z,d=hypot(dx,dz);
+ if(d>90||d<1.25)return -Infinity;
+ const forward=(rear?1:-1)*(sin(a.a)*dx+cos(a.a)*dz)/d;
+ const rating=forward*3.3-min(d,90)*.043-min(abs(a.bank),1)*2-.22*abs(a.pitch);
+ if(!strict)return rating;
+ if(d<4.7||d>66||forward<.727||abs(p.y-a.y)>d*.31||blocked(a.x,a.z,p.x,p.z,.24))return -Infinity;
+ for(let n=0;n<frame.traffic.length;n++){
+  const b=frame.traffic[n];if(!b||n===i)continue;
+  const x=b.x-a.x,z=b.z-a.z,u=(x*dx+z*dz)/(d*d);
+  if(u>.03&&u<.94&&abs(x*dz-z*dx)<d*(cars[n].w+.16)&&b.y<1.85)return -Infinity
+ }
+ for(const b of frame.sites){
+  const x=b.x-a.x,z=b.z-a.z,u=(x*dx+z*dz)/(d*d);
+  if(u>.05&&u<.92&&abs(x*dz-z*dx)<d*1.25)return -Infinity
+ }
+ // Reject a shot across the crest of a hill.
+ const a0=altitude(a.x,a.z)+a.y+1.4,a1=altitude(p.x,p.z)+p.y+.8;
+ for(let s=.2;s<.99;s+=.2){
+  if(altitude(a.x+s*dx,a.z+s*dz)>.08+lerp(a0,a1,s))return -Infinity
+ }
+ return rating
+}
+function dashOptions(frame,key){
+ const police=key.startsWith('police'),back=key.endsWith('R'),list=[];
+ const offer=(i,o)=>{
+  const base=seesAction(frame,i,back,false,o);if(!Number.isFinite(base))return;
+  const score=seesAction(frame,i,back,true,o);
+  list.push({i,token:o.token,key,score:Number.isFinite(score)?score+7:base-(o.wreck?2:0)})
+ };
+ for(let i=police?0:cops.length;i<(police?cops.length:cars.length);i++){
+  if(frame.traffic[i])offer(i,frame.traffic[i])
+ }
+ for(const o of frame.sites)if(cars[o.src].cop===police)offer(o.src,o);
+ list.sort((a,b)=>b.score-a.score);return list
+}
+function bestShot(start,end,priority){
+ const checks=Array.from({length:7},(_,i)=>filmFrame(lerp(start,end,i/7)));
+ let best=null,top=-Infinity;
+ const f=checks[0];
+ for(const i of f.traffic.keys()){
+  if(!f.traffic[i])continue;
+  const token=f.traffic[i].token;
+  for(const rear of [false,true]){
+   const key=(cars[i].cop?'police':'civil')+(rear?'R':'F');
+   let total=0,accepted=true;
+   for(const q of checks){
+    if(q.traffic[i]?.token!==token){accepted=false;break}
+    const score=seesAction(q,i,rear,true);
+    if(!Number.isFinite(score)){accepted=false;break}
+    total+=score
+   }
+   if(!accepted)continue;
+   total=total/checks.length+(key.startsWith(priority)?1.46:0);
+   if(total>top){best={key,i,token};top=total}
+  }
+ }
+ return best
+}
+// Place spectators just outside the road edge. Score the view from both
+// sidewalks against buildings, parked wrecks and the local road grade.
+function witnessSpot(frame,focus){
+ const edge=nearest(focus.x,focus.z,null,null,true);
+ if(!edge)return {x:focus.x+9,z:focus.z+4,h:2};
+ let best=null,score=-Infinity;
+ for(const side of [1,-1])for(const along of [-8,7,-13,12,0,-17,17,-22,22,-27,27]){
+  const s=sample(edge.e,edge.s+along,(edge.e.w+1.12)*side);
+  const q=nearest(s.x,s.z,null,null,true);
+  const dx=focus.x-s.x,dz=focus.z-s.z,d=hypot(dx,dz);
+  if(d<4)continue;
+  const h=1.91+clamp((d-9)*.025,0,.26);
+  let val=10-abs(d-13)*.21-abs(along)*.015;
+  if(!q||q.margin<.66)val-=30;
+  if(blocked(s.x,s.z,focus.x,focus.z,.22))val-=12;
+  const y=altitude(s.x,s.z)+h,Y=altitude(focus.x,focus.z)+focus.y+.72;
+  for(const t of [.17,.36,.61,.82]){
+   if(altitude(s.x+t*dx,s.z+t*dz)>lerp(y,Y,t)-.28)val-=12
+  }
+  const shadow=(b,i)=>{
+   const x=b.x-s.x,z=b.z-s.z,u=(dx*x+dz*z)/(d*d);
+   // Project the full silhouette across the sightline, including the
+   // length of a car parked broadside across the shot.
+   const v=cars[b.src??i],ca=cos(b.a),sa=sin(b.a);
+   const radius=(abs(ca*dz+sa*dx)*v.w+abs(sa*dz-ca*dx)*v.L)/d;
+   const gap=abs(x*dz-z*dx)/d-radius;
+   if(gap<.44&&u>.015&&u<.998&&b.y<2)val-=(7-4*gap)*clamp((models[v.kind][3]-1.22)*.65+.7,.5,1.6);
+   if(x*x+z*z<6)val-=8
+  };
+  frame.traffic.forEach(shadow);frame.sites.forEach(shadow);
+  for(const o of doc.objects)if(!o.deleted&&abs(o.x-s.x)<5&&abs(o.z-s.z)<5)val-=12;
+  for(const a of poles)if((a.x-s.x)**2+(a.z-s.z)**2<3.4)val-=9;
+  if(val>score){score=val;best={x:s.x,z:s.z,h}}
+ }
+ return best||{x:edge.x-edge.tz*(edge.e.w+1),z:edge.z+edge.tx*(edge.e.w+1),h:2}
+}
+function directReplay(){
+ film.cuts=[];film.posts=[];
+ // Work outwards from the point of defeat. Nearby frames share a fixed
+ // patch of pavement, even when the camera operator pans across a crash.
+ const loss=filmFrame(feed.loss);
+ const main=witnessSpot(loss,loss.hero);
+ const posts=[{t:feed.loss,focus:loss.hero,spot:main}];
+ for(const dir of [-1,1]){
+  let last=loss.hero,spot=main;
+  for(let k=1;k<=Math.ceil((dir<0?feed.loss-feed.first:feed.end-feed.loss)*6);k++){
+   const t=clamp(feed.loss+dir*k/6,feed.first,feed.end),q=filmFrame(t);
+   if(dist(q.hero,last)<31&&dist(q.hero,spot)>4.2&&!blocked(spot.x,spot.z,q.hero.x,q.hero.z,.08))continue;
+   if(dist(q.hero,last)<5)continue;
+   last=q.hero;spot=witnessSpot(q,last);posts.push({t,focus:last,spot})
+  }
+ }
+ posts.sort((a,b)=>a.t-b.t);
+ for(let j=0;j<posts.length;j++){
+  const q=posts[j];
+  // A new angle is cut in halfway between two spectators.
+  q.start=j?(q.t+posts[j-1].t)*.5:feed.first;
+  film.posts.push(q)
+ }
+ const schedule=[
+  [-20,-7.9,'heli'],[-7.9,-5.6,'civil'],[-5.6,-3,'police'],
+  [-3,-1.45,'heli'],[-1.45,1.38,'impact'],[1.38,3.84,'street'],
+  [3.84,6.14,'civil'],[6.14,8,'heli']
+ ];
+ for(const [a,b,role] of schedule){
+  const start=max(feed.first,feed.loss+a),end=min(feed.end,feed.loss+b);
+  if(start>=end)continue;
+  let shot;
+  if(role==='heli'||role==='street')shot={key:role};
+  else if(end-start>.7)shot=bestShot(start,end,role==='impact'?'police':role);
+  if(!shot)shot={key:role==='impact'||role==='civil'&&a<0?'street':'heli'};
+  const prior=film.cuts[film.cuts.length-1];
+  if(prior&&prior.key===shot.key&&prior.i===shot.i&&prior.token===shot.token)continue;
+  film.cuts.push({...shot,start})
+ }
+}
+function currentShot(f,t){
+ if(film.choice==='auto'){
+  let shot=film.cuts[0];
+  for(const cut of film.cuts){if(t<cut.start)break;shot=cut}
+  if(!shot)return {key:'heli'};
+  if(shot.i!==undefined&&(f.traffic[shot.i]?.token!==shot.token||!Number.isFinite(seesAction(f,shot.i,shot.key.endsWith('R'),false))))return {key:'heli'};
+  return shot
+ }
+ const key=film.choice;
+ if(key==='heli'||key==='street')return {key};
+ const q=film.lock;
+ const carrier=q&&sourcePose(f,q.i,q.token);
+ if(!q||q.key!==key||!carrier||!Number.isFinite(seesAction(f,q.i,key.endsWith('R'),false,carrier))){
+  film.lock=dashOptions(f,key)[0]||null
+ }
+ return film.lock||{key:'heli',missing:key.startsWith('police')?'POLICE':'CIVILIAN'}
+}
+function streetCamera(p,t){
+ let anchor=film.posts[0];
+ for(const a of film.posts){if(t<a.start)break;anchor=a}
+ const {x,z,h}=anchor.spot;
+ const d=hypot(p.x-x,p.z-z),phase=t-feed.loss;
+ const aim=airSubject(t-.054),X=lerp(p.x,aim.x,.33),Z=lerp(p.z,aim.z,.33);
+ const tilt=.014*sin(phase*2.18)+.005*sin(phase*7.81);
+ cam.rollAngle=tilt;
+ const width=clamp(12/(d+1),.36,1.2);
+ const fov=clamp(18+width*32,29,61)+.52*sin(phase*2.2);
+ Object.assign(cam,{x:x+.041*cos(phase*3.17),z:z+.058*sin(phase*1.67),y:h+.025*sin(phase*4.71),
+  look:[X+.009*d*sin(phase*3.1),p.y+.5+.007*d*cos(phase*3.7),Z+.006*d*cos(phase*2.41)],
+  fov,effect:[p.x,p.z,0,age]});
+ return d
+}
+function dashCamera(p,m,v,o,t,rear){
+ // Match each cab's windscreen slope. Tall box vans carry an external
+ // rear lens. Distances are in metres in the car's own coordinate system.
+ const M=m.matrix,L=v.L,k=v.kind,express=k==='hypercar'||k==='supercar';
+ const [, ,belt,roof]=models[k],top=k==='box'?(rear?2.43:2.11):roof;
+ const tall=['van','enforcer','suv','compact','armored'].includes(k);
+ const truck=k==='pickup'||k==='ranger',sport=k==='sport'||k==='interceptor';
+ const windshield=k==='box'||k==='van'?.78:express?.422:k==='armored'?.68:sport?.296:truck?.48:.46;
+ const hatch=k==='box'?1.035:truck?.177:tall?.923:k==='hypercar'?.77:express?.667:sport?.616:.534;
+ const mount=rear?L*hatch:-L*windshield;
+ const y0=rear&&express?top+(k==='hypercar'?.146:.006):belt+.755*(top-belt)+(rear&&sport?.093:0),f=rear?1:-1;
+ const x=M[12]+M[4]*y0+M[8]*mount,y=M[13]+M[5]*y0+M[9]*mount,z=M[14]+M[6]*y0+M[10]*mount;
+ const h=altitude(x,z),height=max(y,h+.59);
+ const shake=clamp(o.stun*.63,0,.24)+.028;
+ const pitch=-.116+clamp(f*M[9],-.32,.32)+shake*.021*sin(t*49.1);
+ const yaw=o.a+(rear?PI:0)+shake*.013*sin(t*36.4);
+ const X=x-sin(yaw)*18,Z=z-cos(yaw)*18;
+ cam.rollAngle=clamp(-f*Math.asin(clamp(M[1],-1,1)),-.43,.43)+shake*.011*sin(51*t);
+ Object.assign(cam,{x,y:height-h,z,look:[X,height+Math.tan(pitch)*18-altitude(X,Z),Z],
+  fov:clamp(2*Math.atan((rear?1.36:1.23)*H/W)*180/PI,49,71),effect:[p.x,p.z,0,age]});
+ return dist(p,cam)
+}
+
 function flightDraw(){
  const t=feed.position,pair=sampleTape(t),{x:a,y:b}=pair,u=pair.u;
  const f=u>=.99999?b:a,p=mixPose(a.hero,b.hero,u);
  const stamp=age;age=lerp(a.age,b.age,u);
- const h=airCamera(p,t);
- cameraFrame();visibleScene();placeTags(true,t);
  const place=(m,o,c)=>{
   m.show=true;restoreSkin(m,o.skin);
   placeChassis(m,o.x,o.y,o.z,o.a,o.pitch,o.bank,c,o.air)
  };
+ const shot=mode==='caught'?{key:'heli'}:currentShot(f,t);
+ cam.groundLens=shot.key!=='heli';
+ film.live=shot.key;film.source=shot.i??-1;
+ let h;
+ if(shot.key==='heli')h=airCamera(p,t);
+ else if(shot.key==='street')h=streetCamera(p,t);
+ else{
+  const car=cars[shot.i],o=sourcePose(f,shot.i,shot.token),s=f===b?o:mixPose(o,sourcePose(b,shot.i,shot.token),u);
+  const carrier=o.uid?{}:car.model;
+  if(o.uid)placeChassis(carrier,s.x,s.y,s.z,s.a,s.pitch,s.bank,car.center,s.air);
+  else place(carrier,s,car.center);
+  h=dashCamera(p,carrier,car,s,t,shot.key.endsWith('R'))
+ }
+ cameraFrame();visibleScene();placeTags(!cam.groundLens,t);
  place(heroCar,p,.69);
  const bodies=[];
  for(let i=0;i<cars.length;i++){
   const v=cars[i],m=v.model,o=f.traffic[i];m.show=false;if(!o)continue;
   const s=f===b?o:mixPose(o,b.traffic[i],u);
-  if(dist(s,p)>93)continue;
+  if(i!==shot.i&&dist(s,p)>93&&dist(s,cam)>67)continue;
+  if(i===shot.i&&shot.token===s.token){m.show=true;continue}
   place(m,s,v.center);
   bodies.push({...s,id:v.id,cop:v.cop,w:v.w,L:v.L,lights:v.lights,bar:v.bar,model:m,live:true})
  }
@@ -5439,40 +5761,157 @@ function flightDraw(){
  for(const [i,v] of traps.entries())v.model.show=f.barrels.includes(i)&&dist(p,v)<105;
  engine.draw();ctx.clearRect(0,0,W,H);
  ctx.save();ctx.globalCompositeOperation='lighter';
- for(const v of bodies)if(v.cop&&!v.wreck&&v.stun<1.4){
+ for(const v of bodies)if(cam.groundLens&&v.model)fleetGlow(v);else if(v.cop&&!v.wreck&&v.stun<1.4){
   const s=floor(age*5)%2?-1:1;
   lampGlow(v.model,"bar"+s,.34*s,v.bar,0,1.57,1.22,s>0?'255,27,29':'40,124,255',.98)
  }
  for(const [x,y,z] of f.sparks){const o=project(x,y,z);if(o&&o[3]>1)glow(o[0],o[1],o[2]*.25,o[2]*.22,'255,192,81',1)}
  ctx.restore();damageFX(f.smoke,f.flames,bodies,f.dust);
  age=stamp;
- if(mode==='replay')flightOverlay(p,f,lerp(a.speed,b.speed,u),h)
+ if(mode==='replay')flightOverlay(p,f,lerp(a.speed,b.speed,u),h,shot)
 }
-function flightOverlay(p,f,v,h){
- const t=feed.position,dt=t-feed.loss,u=scale,w=W/u,H0=H/u,k=ctx,after=dt>=0;
- const black='#071217dc',white='#f7faf6',tone=after?'#ff916e':'#ffdb37';
- const x=w*.046,y=H0*.06;
- k.save();k.scale(u,u);
- const edge=k.createRadialGradient(w*.5,H0*.5,H0*.22,w*.5,H0*.5,w*.56);
- edge.addColorStop(0,'#0e393319');edge.addColorStop(1,'#001321bc');rect(0,0,w,H0,edge);
- rect(x,y,252,39,black);rect(x,y,4,39,tone);
- dot(x+20,y+19,5.3,floor(t*3)%2?'#ff4b46':'#a32825');
- text2('AIR 03',x+35,y+20,17,white,'left',true);
- text2('HELI REPLAY',x+127,y+20,14,tone,'left');
- text2(district(p.x,p.z),x+2,y+59,14,white,'left',true);
- const cx=w/2,cy=H0*.5,s=clamp(1320/h,33,52);
- k.lineWidth=2.3;k.strokeStyle=white;k.shadowColor='#031019';k.shadowBlur=2;
- for(const a of [-1,1])for(const b of [-1,1]){
-  k.beginPath();k.moveTo(cx+a*(s-11),cy+b*s);k.lineTo(cx+a*s,cy+b*s);k.lineTo(cx+a*s,cy+b*(s-11));k.stroke()
+function setRolling(rolling){
+ film.paused=!rolling;
+ $('playFilm').setAttribute('aria-label',rolling?'Pause replay':'Play replay');
+ $('playGlyph').setAttribute('d',rolling?'M5 3h5v18H5zm9 0h5v18h-5z':'M6 3v18l15-9Z');
+ refresh=true
+}
+function startDeck(){
+ $('replayDeck').classList.remove('clean');$('filmView').setAttribute('aria-label','Hide replay controls');
+ film.choice='auto';film.drag=null;film.lock=null;film.source=-1;film.live='heli';
+ film.badge='';film.uiKey='';
+ const duration=feed.end-feed.first;
+ $('eventLabel').textContent=feed.reason==='pin'?'BUST':'IMPACT';
+ $('seekFilm').max=String(Math.round(duration*1000));
+ $('seekTrack').style.setProperty('--loss',100*(feed.loss-feed.first)/duration+'%');
+ setRolling(true)
+}
+function pickCamera(key){
+ if(mode!=='replay')return;
+ const old=film.choice,locked=film.lock;
+ film.choice=key;film.lock=null;
+ if(key!=='auto'&&key!=='heli'&&key!=='street'){
+  const options=dashOptions(filmFrame(feed.position),key);
+  const idx=options.findIndex(q=>q.i===locked?.i&&q.token===locked?.token);
+  // Tap an active camera again to switch to another nearby vehicle.
+  film.lock=options[old===key&&idx>=0?(idx+1)%options.length:0]||null
  }
- const span=w-2*x,progress=clamp((t-feed.first)/(feed.end-feed.first)),r=H0-y-13;
- rect(x,r-38,span,49,black);rect(x,r,span,4,'#607077');rect(x,r,span*progress,4,tone);
- rect(x+span*(feed.loss-feed.first)/(feed.end-feed.first)-1,r-6,3,15,'#ff674f');
- text2(after?(feed.reason==='wreck'?'WRECKED':'BUSTED')+'   /   AFTERMATH':'TRACKING    '+Math.round(v*3.6)+' KM/H',x+15,r-19,15,tone,'left',true);
- text2((survival?'HP  '+Math.ceil(f.hp):'NORMAL')+'     /     ALT  '+Math.round(h)+' M',cx,r-19,14,white);
- text2('T '+(after?'+ ':'− ')+abs(dt).toFixed(1)+' S',w-x-14,r-19,17,white,'right');
+ refresh=true
+}
+function seekReplay(t){
+ if(mode!=='replay')return;
+ feed.position=clamp(t,feed.first,feed.end);
+ refresh=true
+}
+function toggleFilm(){
+ if(mode!=='replay')return;
+ if(film.paused&&feed.position>=feed.end-.0001)seekReplay(feed.first);
+ setRolling(film.paused)
+}
+for(const b of camButtons)b.onclick=()=>pickCamera(b.dataset.cam);
+$('playFilm').onclick=toggleFilm;
+$('filmView').onclick=()=>{
+ const clean=$('replayDeck').classList.toggle('clean');
+ $('filmView').setAttribute('aria-label',clean?'Show replay controls':'Hide replay controls');refresh=true
+};
+$('eventJump').onclick=()=>{seekReplay(feed.loss);setRolling(false)};
+const seekBar=$('seekFilm');
+function dragFilm(e){
+ const box=seekBar.getBoundingClientRect();
+ const t=lerp(feed.first,feed.end,clamp((e.clientX-box.left)/max(1,box.width)));
+ seekReplay(abs(t-feed.loss)<.125?feed.loss:t)
+}
+seekBar.addEventListener('pointerdown',e=>{
+ if(e.button!==0||film.drag!==null||mode!=='replay')return;
+ e.preventDefault();film.drag=e.pointerId;
+ seekBar.setPointerCapture(e.pointerId);dragFilm(e)
+});
+seekBar.addEventListener('pointermove',e=>{if(e.pointerId===film.drag){e.preventDefault();dragFilm(e)}});
+for(const ev of ['pointercancel','lostpointercapture','pointerup'])seekBar.addEventListener(ev,e=>{
+ if(e.pointerId!==film.drag)return;
+ if(ev==='pointerup')dragFilm(e);film.drag=null;
+ if(feed.position>=feed.end-.0001)setRolling(false)
+});
+seekBar.oninput=()=>{if(film.drag===null)seekReplay(feed.first+Number(seekBar.value)*.001)};
+function filmKey(e){
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggleFilm()}
+ else if(e.code==='Escape'||e.code==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)endFlight()}
+ else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+  e.preventDefault();seekReplay(feed.position+(e.code==='ArrowLeft'?-1:1)*(film.paused?1/flightRate:1))
+ }else if(/^Digit[1-7]$/.test(e.code)&&!e.repeat)pickCamera(camButtons[+e.code.slice(-1)-1].dataset.cam)
+}
+function syncDeck(shot,metric,p,f,speed){
+ const time=feed.position,dt=time-feed.loss;
+ const isDash=shot.i!==undefined,host=cars[shot.i],police=host?.cop,rear=shot.key.endsWith('R');
+ const air=shot.key==='heli',panel=$('replayDeck');
+ const identity=[film.choice,shot.key,shot.i,shot.missing].join('/');
+ if(identity!==film.uiKey){
+  film.uiKey=identity;
+  const label=isDash?(police?'UNIT ':'CIV ')+String(host.id+1).padStart(2,'0'):air?'AIR 03':'STREET';
+  $('recName').textContent=label;
+  $('recLens').textContent=isDash?(rear?'REAR':'FRONT')+' CAM':air?'HELICOPTER':'BYSTANDER';
+  panel.style.setProperty('--lens',isDash?police?'#75d8ff':'#ffbe6b':air?'#ffdd3f':'#67f0ce');
+  for(const b of camButtons){
+   b.setAttribute('aria-pressed',String(b.dataset.cam===film.choice));
+   b.dataset.onair=String(b.dataset.cam===shot.key)
+  }
+ }
+ const tag=shot.missing?'NO NEARBY '+shot.missing+' FEED':isDash?(police?'POLICE':'CIVILIAN')+'  /  '+host.kind.toUpperCase()+'  /  '+Math.round(metric)+' M':district(p.x,p.z)+'  /  '+(air?'ALT  ':'')+Math.round(metric)+' M';
+ const info=tag+(dt>=0?'  ·  AFTERMATH':'');
+ const v=String(Math.round(speed*3.6)).padStart(3,'0'),hp=survival?Math.ceil(f.hp)+' HP':'';
+ if($('recKph').textContent!==v)$('recKph').textContent=v;
+ if($('recHp').textContent!==hp)$('recHp').textContent=hp;
+ if(info!==film.badge){$('recInfo').textContent=film.badge=info}
+ panel.style.setProperty('--rec',film.paused?'#e2ebeb':floor(time*2)%2?'#ff4740':'#9d2026');
+ const delta=(dt>=0?'+':'−')+abs(dt).toFixed(1)+' S';
+ if($('filmTime').textContent!==delta)$('filmTime').textContent=delta;
+ const past=time-feed.first;
+ seekBar.value=String(Math.round(past*1000));
+ $('seekTrack').style.setProperty('--pt',100*past/(feed.end-feed.first)+'%')
+}
+function flightOverlay(p,f,v,h,shot){
+ syncDeck(shot,h,p,f,v);
+ if($('replayDeck').classList.contains('clean'))return;
+ const k=ctx,air=shot.key==='heli',onboard=shot.i!==undefined,r=scale;
+ k.save();
+ const edge=k.createRadialGradient(W*.5,H*.46,H*.19,W*.5,H*.46,W*.61);
+ edge.addColorStop(0,air?'#0e393315':onboard?'#41768a0a':'#f8943710');
+ edge.addColorStop(1,air?'#001321a8':'#051523a1');rect(0,0,W,H,edge);
+ if(air){
+  const cx=W/2,cy=H*.5,s=clamp(1320/h,33,52)*r;
+  k.lineWidth=max(1.5,2.22*r);k.strokeStyle='#f7faf6';k.shadowColor='#031019';k.shadowBlur=2;
+  for(const a of [-1,1])for(const b of [-1,1]){
+   k.beginPath();k.moveTo(cx+a*(s-11*r),cy+b*s);k.lineTo(cx+a*s,cy+b*s);k.lineTo(cx+a*s,cy+b*(s-11*r));k.stroke()
+  }
+ }else if(onboard){
+  const carrier=cars[shot.i];
+  if(carrier.cop){
+   const blink=floor(f.age*5)%2;
+   const shade=k.createLinearGradient(0,0,0,H*.19);
+   shade.addColorStop(0,blink?'#e8273f38':'#287eff40');shade.addColorStop(1,'#00000000');
+   rect(0,0,W,H*.19,shade)
+  }
+  const s=project(p.x,p.y+.72,p.z);
+  const dx=p.x-cam.x,dz=p.z-cam.z,right=dx*cam.right[0]+dz*cam.right[2];
+  // Point off-screen when the subject has passed the selected dashcam.
+  const flag=!s||s[0]<W*.05||s[0]>W*.95||s[1]<H*.12||s[1]>H*.8;
+  if(flag){
+   const sign=right<0?-1:1;
+   k.translate(sign>0?W*.919:W*.081,H*.49);k.scale(max(.72,r),max(.72,r));
+   k.fillStyle='#06121ded';k.beginPath();k.arc(0,0,20,0,TAU);k.fill();
+   const along=dx*cam.dir[0]+dz*cam.dir[2];
+   k.rotate(atan2(right,along));k.fillStyle='#ffe147';
+   k.beginPath();k.moveTo(0,-12);k.lineTo(9,10);k.lineTo(0,5);k.lineTo(-9,10);k.fill()
+  }else if(h>16){
+   const X=s[0],Y=clamp(s[1]-s[2]*1.44,H*.15,H*.72);
+   k.translate(X,Y);k.scale(max(.72,r),max(.72,r));k.beginPath();k.moveTo(-7,-6);k.lineTo(0,0);k.lineTo(7,-6);
+   k.strokeStyle='#091728';k.lineWidth=6;k.stroke();k.strokeStyle='#ffdc37';k.lineWidth=3;k.stroke()
+  }
+ }
  k.restore()
 }
+
 $('skipFilm').onclick=endFlight;
 $('replayAgain').onclick=playFlight;
 
@@ -5536,7 +5975,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEve
 window.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('keydown',e=>{
  if(mode==='replay'){
-  if(['Escape','Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat)endFlight()}
+  filmKey(e)
   return
  }
  if(mode==='edit'){editorKeys(e);return}
@@ -5559,7 +5998,7 @@ window.addEventListener('resize',()=>{resize();if(innerHeight>innerWidth)pause()
 let prev=0,lastPaint=-100,slow=0,refresh=true,previousMode='',squint=0;
 function loop(now){
  const dt=min(.095,((now-prev)||16.67)*.001);prev=now;age+=dt;
- if(mode==='replay'&&!document.hidden&&W>H){
+ if(mode==='replay'&&!film.paused&&film.drag===null&&!document.hidden&&W>H){
   feed.position=min(feed.end,feed.position+dt);
   if(feed.position>=feed.end)endFlight()
  }
