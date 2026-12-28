@@ -327,6 +327,23 @@ body #editBack{top:calc(var(--boost-band) + var(--hud-depth))}
 @media(max-height:290px){#home #brand{width:calc(26 * var(--u))}#brand .kicker{margin-bottom:.6vh}#brand #rules{margin-top:1vh}#brand #ruleNote{margin-top:1vh}#countries{height:41px}}
 @media(max-width:550px){#contents .countries{grid-template-columns:repeat(2,minmax(0,1fr))}#countries small{font-size:8px}#countries button{font-size:12px}}
 
+#cameraRow #rateFilm{width:clamp(52px,7.5vw,87px);flex-shrink:0;display:flex;flex-direction:column;gap:.16em;color:#d4e5f9;background:#223346;line-height:1;touch-action:manipulation}
+#rateFilm b{font-size:1.28em;font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+#cameraRow #rateFilm small{font-size:.74em;letter-spacing:.055em;margin:0}
+#cameraRow #rateFilm:not([data-rate="1"]){color:#08151d;background:#66eade;box-shadow:inset 0 -2px #309992}
+#cameraRow #playFilm{flex-shrink:0}
+@media(max-width:852px),(max-aspect-ratio:19/10){#cameraRow .rcLong{display:none}}
+@media(max-width:778px),(max-aspect-ratio:17/10){
+ #cameraRow button[data-cam^=police] svg,#cameraRow button[data-cam^=civil] svg{display:none}
+ #cameraRow button span{text-align:center}
+}
+@media(max-width:575px){
+ #camButtons{grid-template-columns:repeat(7,minmax(0,1fr));min-width:0}
+ #cameraRow button{min-width:0;font-size:clamp(8.3px,1.83vw,10.4px)}
+ #cameraRow #playFilm{width:36px}
+ #cameraRow #rateFilm{width:44px}
+}
+
 </style>
 </head><body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
@@ -412,6 +429,7 @@ body #editBack{top:calc(var(--boost-band) + var(--hud-depth))}
   <div id="seekTrack"><i></i><b></b><em></em><input aria-label="Replay position" id="seekFilm" type="range" min="0" max="18000" step="1" value="0"></div>
   <div id="cameraRow">
    <button id="playFilm" title="Pause or play" aria-label="Pause replay"><svg viewBox="0 0 24 24"><path id="playGlyph" fill="currentColor" stroke="none" d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button>
+   <button id="rateFilm" aria-label="Replay speed 1×. Tap for half speed" title="Cycle replay speed (S)" data-rate="1"><b id="rateLabel">1×</b><small>Slo-mo</small></button>
    <div id="camButtons" role="group" aria-label="Replay cameras">
     <button data-cam="auto" aria-label="Automatic camera cuts"><svg><use href="#rcAuto"/></svg>Auto</button>
     <button data-cam="heli" aria-label="Helicopter"><svg><use href="#rcAir"/></svg>Heli</button>
@@ -2194,7 +2212,7 @@ function updatePads(){
  $('brake').dataset.drift=held('drift')?(swipe||steering):'';
  $('pedalText').textContent=held('drift')?'DRIFT':'BRAKE'
 }
-function release(){keys.clear();touches.clear();pads.clear();toggleNitro(false)}
+function release(){player.rearDrive=false;keys.clear();touches.clear();pads.clear();toggleNitro(false)}
 function tag(text,seconds=1.75){banner=text;bannerTimer=seconds}
 // Gates are road cross sections. The same world-space centre, tangent
 // and road half-width determine the mesh, map and swept crossing plane.
@@ -2421,13 +2439,13 @@ function drawTagMap(q,nav){
  if(nav&&route.length){
   ctx.beginPath();ctx.moveTo(player.x*q,player.z*q);
   for(const [x,z] of route)ctx.lineTo(x*q,z*q);
-  ctx.lineWidth=q===1?8.5:2.3;ctx.strokeStyle=escapeGate?'#ffae47f2':'#2ce9c6cc';ctx.lineJoin='round';ctx.stroke()
+  ctx.lineWidth=q===1?13:2.3;ctx.strokeStyle=escapeGate?'#ffae47f2':'#2ce9c6cc';ctx.lineJoin='round';ctx.stroke()
  }
  for(const t of missionGates()){
   if(t.at!==Infinity)continue;
-  if(q===1&&dist(t,player)>180)continue;
-  if(t===escapeGate){exitSymbol(t.x*q,t.z*q,q===1?20:7.8);continue}
-  tagSymbol(t.x*q,t.z*q,q===1?17:nav&&t===guideTarget?7.2:5.15)
+  if(q===1&&dist(t,player)>radarRange+radarLead+36)continue;
+  if(t===escapeGate){exitSymbol(t.x*q,t.z*q,q===1?33:7.8);continue}
+  tagSymbol(t.x*q,t.z*q,q===1?(t===guideTarget?33:26):nav&&t===guideTarget?7.2:5.15)
  }
 }
 function integrityHUD(rx,ry){
@@ -4478,7 +4496,7 @@ function launchBody(v,lift,rot,tilt){
  v.toss=true;v.grounded=v.sleeping=false;v.nextLift=time+.38;v.yaw=0;v.roofTime=0;
  v.vy=clamp(max(v.vy,lift),0,9.3);
  v.rv=clamp(v.rv+rot,-10.8,10.8);v.pv=clamp(v.pv+tilt,-5.1,5.1);
- if(v===player){v.air=true;v.noRamp=1;boost=slip=thrust=false;v.slide=0}
+ if(v===player){v.air=true;v.noRamp=1;v.rearDrive=boost=slip=thrust=false;v.slide=0}
  if(v.cop){v.attack=0;v.wing=0;v.task=v.strike=null;v.nextHit=time+1.6}
 }
 function bodyImpact(v,other,nx,nz,dv,closing,x,z,curb=false){
@@ -4902,13 +4920,14 @@ function dustStep(dt){
   o.vy*=decay;o.vx*=decay;o.vz*=decay
  }
 }
-function drawDust(puffs){
+function drawDust(puffs,offset=0){
  if(!puffs.length)return;
  const k=ctx;k.save();k.globalCompositeOperation='source-over';
  for(const o of puffs){
-  const p=project(o.x,o.y,o.z);
+  if(o.t+offset>=o.life)continue;
+  const p=offset?project(o.x+(o.vx+.56)*offset,o.y+o.vy*offset,o.z+o.vz*offset):project(o.x,o.y,o.z);
   if(!p||p[3]<2.4||p[3]>99)continue;
-  const u=o.t/o.life,r=min(H*(viewport?.69:.215),p[2]*o.size*(.38+u*1.45));
+  const u=(o.t+offset)/o.life,r=min(H*(viewport?.69:.215),p[2]*o.size*(.38+u*1.45));
   if(r<1||p[0]< -r*2||p[0]>W+2*r||p[1]>H+r)continue;
   let alpha=(1-u)*(1-u)*clamp((p[3]-2.4)*.2)*.53;
   if(!viewport&&abs(p[0]-W/2)<W*.16&&p[3]<12)alpha*=.29;
@@ -5445,6 +5464,31 @@ function edgeContact(v){
   }
  }
 }
+// Local lateral speed is positive to the right, yaw to the left. During a
+// powered drift the front axle only steers. The rear tyres share their grip
+// between engine thrust and cornering, including under nitrous.
+function rearDriveStep(p,dt,requested,slide){
+ const nose=1.31,tail=1.40,rotation=p.yaw+p.spin;
+ const frontSlip=p.lateral-nose*rotation+p.v*p.steer*.105;
+ const rearSlip=p.lateral+tail*rotation;
+ const grip=1-.65*p.shunt,load=slide*smooth(p.v,7,16);
+ const lateralUse=smooth(abs(rearSlip),1.2,17);
+ const driveLimit=(24-2*load)*(1-.16*load*lateralUse)*grip;
+ const rearPull=clamp(requested,0,driveLimit);
+ const driveUse=rearPull/driveLimit;
+ const rearReserve=sqrt(max(0,1-driveUse*driveUse));
+ const frontForce=clamp(frontSlip*2.18,-55,55)*grip;
+ const rearForce=clamp(rearSlip*1.68,-49,49)*grip*lerp(1,.47*rearReserve+.13,load);
+ // The yaw servo still follows the driver. An unbalanced tyre moment
+ // rotates the tail into the drift, with a cap for predictable countersteer.
+ const moment=(nose*frontForce-tail*rearForce)/2.44;
+ const turn=clamp(moment*.014,-.21,.21)*load;
+ const side=frontForce+rearForce;
+ // Do not let lateral slip add free speed on top of the engine's work.
+ const scrub=clamp(abs(rearSlip)*.11,0,2.6)*load;
+ return {drive:rearPull*dt,turn,side,scrub,load}
+}
+
 function playerInput(dt){
  const p=player,brake=held('brake'),drift=held('drift'),steer=+held('left')-held('right');
  if(steer||brake||held('nitro')||drift)moved=true;
@@ -5464,15 +5508,20 @@ function playerInput(dt){
  const mixSlide=p.slide*p.slide*(3-2*p.slide);
  slip=!p.air&&mixSlide>.085&&speed>7&&abs(p.steer)>.10;
  thrust=!brake&&p.delay<=0;
+ p.rearDrive=!!(slip&&drift&&steer&&thrust&&!p.toss&&p.v>7);
  if(!p.air){
- let vel=p.v;
+ let vel=p.v,axle=null;
  if(brake){
  if(p.v>1){vel=approach(p.v,0,dt*(11+21*p.brakeLoad));p.reverseWait=.18}
  else if(p.reverseWait>0){p.reverseWait-=dt;vel=approach(p.v,0,dt*29)}
  else vel=approach(p.v,-13,dt*12)
  }else if(thrust){
  p.reverseWait=.13;const accel=vel<0?18:boost?21.5+.25*pull:pull;
- vel=approach(vel,boost?77:59,dt*(vel>59&&!boost?10:accel));
+ const next=approach(vel,boost?77:59,dt*(vel>59&&!boost?10:accel));
+ if(p.rearDrive){
+  axle=rearDriveStep(p,dt,max(0,next-vel)/max(dt,.000001),mixSlide);
+  vel+=min(0,next-vel)+axle.drive-dt*axle.scrub;
+ }else vel=next;
  }else vel=approach(vel,0,dt*4.35);
  if(p.wallDrag>0&&vel>19)vel=approach(vel,19,dt*38);
  // Blend into one cornering loss instead of stacking drift drag, steering drag and friction.
@@ -5483,12 +5532,15 @@ function playerInput(dt){
  }
  const maxYaw=lerp(1.87-.69*smooth(speed,19,63),2.51,mixSlide)*clamp(speed/7,.23,1);
  let yaw=p.steer*maxYaw*(p.v<-.44?-1:1);
+ if(axle)yaw+=axle.turn;
  // Only the driver's input sets the steering angle. Contact impulses add spin.
  p.yaw=lerp(p.yaw,yaw,1-Math.exp(-dt*(steer?15:26)));
  p.a+=(p.yaw+p.spin)*dt;
  let lat=p.lateral+vel*dt*(p.yaw+p.spin);
  const grip=lerp(brake?7.2:12.8,3.68,mixSlide)*(1-.65*p.shunt);
- lat*=Math.exp(-dt*grip);lat=clamp(lat,-30,30);
+ const damped=lat*Math.exp(-dt*grip);
+ lat=axle?lerp(damped,lat-axle.side*dt,axle.load):damped;
+ lat=clamp(lat,-30,30);
  chassisAxes(p);updateVelocity(p,clamp(vel,-17,80),lat);
  }else p.a+=p.spin*dt*.46;
  p.course=heading(p.vx,p.vz);kms+=hypot(p.vx,p.vz)*dt*.001;
@@ -5512,7 +5564,7 @@ function jumpsAndLanding(dt){
  if(abs(t)<4.1&&abs(z*j.tx-x*j.tz)<3.25){
  rise=(4+t)*.147;
  if(t>3.1&&p.vx*j.tx+p.vz*j.tz>9){
- p.air=true;p.vy=clamp(abs(p.v)*.142,3.6,7.3);p.noRamp=1.1;score+=250;tag('AIR TIME    +250')}
+ p.air=true;p.rearDrive=false;p.vy=clamp(abs(p.v)*.142,3.6,7.3);p.noRamp=1.1;score+=250;tag('AIR TIME    +250')}
  break
  }}
  if(p.air){p.vy-=dt*17;p.y+=p.vy*dt;if(p.y<=0){p.y=0;p.air=false;shake=.38;hitSound(.3)}}
@@ -5624,7 +5676,7 @@ function reset(){
  const e=startRoad||edge('EN'),start=sample(e,startAlong,min(3.15,e.w*.31));
  player.model=heroCar;chassis(player,start.x,start.z,start.a,8.5);localMotion(player);
  Object.assign(player,{hp:survival?100:null,ax:0,flash:0,warned:false,hitAt:-10,hitCost:0,center:.69});
- Object.assign(player,{y:0,vy:0,steer:0,slide:0,brakeLoad:0,course:start.a,nos:1,delay:0,air:false,noRamp:0,safe:start,reverseWait:.14});
+ Object.assign(player,{y:0,vy:0,steer:0,slide:0,rearDrive:false,brakeLoad:0,course:start.a,nos:1,delay:0,air:false,noRamp:0,safe:start,reverseWait:.14});
  time=score=kms=lost=caught=impact=camLift=shake=bannerTimer=heatTime=takedowns=slipTime=0;
  roll=pitchLoad=shockX=shockZ=pace=grind=shifter=gearTimer=passNoise=frameCount=turnLean=0;gear=1;thrust=true;
  boost=braking=slip=showMirror=moved=false;night=0;distCop=24;lastSpot={x:start.x,z:start.z};blockAt=profile.block;heat=profile.initial;
@@ -6485,20 +6537,22 @@ function plumeBlob(x,y,r,angle,c,alpha,stretch=1){
  let t=r*(1+.094*sin(j*17+angle));ctx.lineTo(x+cos(a)*t,y+sin(a)*t*stretch)}
  ctx.closePath();ctx.fill()
 }
-function damageFX(mist=plumes,bursts=blasts,bodies=closeWrecks.length?cars.concat(closeWrecks):cars,dust=dustClouds){
- drawDust(dust);
+function damageFX(mist=plumes,bursts=blasts,bodies=closeWrecks.length?cars.concat(closeWrecks):cars,dust=dustClouds,offset=0){
+ drawDust(dust,offset);
  const k=ctx;k.save();k.globalCompositeOperation='source-over';
  const mirror=!!viewport;
  for(const t of mist){
-  let p=project(t.x,t.y,t.z);if(!p||p[3]<1.87||p[3]>105)continue;
-  const u=t.t/t.life,r=min(H*(mirror?.86:.264),p[2]*t.size*(.33+1.32*u));
+  const elapsed=t.t+offset;
+  if(elapsed>=t.life)continue;
+  let p=offset?project(t.x+t.vx*offset,t.y+(t.fire?3.64:2.19)*offset,t.z+t.vz*offset):project(t.x,t.y,t.z);if(!p||p[3]<1.87||p[3]>105)continue;
+  const u=elapsed/t.life,r=min(H*(mirror?.86:.264),p[2]*t.size*(.33+1.32*u));
   let a=clamp((p[3]-1.87)*.16)*(1-u)*.82;
   if(!mirror&&abs(p[0]-W/2)<W*.125&&p[1]>H*.48&&p[3]<10)a*=.42;
-  if(t.fire&&t.t<.37){
+  if(t.fire&&elapsed<.37){
    k.globalCompositeOperation='lighter';glow(p[0],p[1],r*2.5,r*2.6,'255,74,4',a*.69);k.globalCompositeOperation='source-over';
-   plumeBlob(p[0],p[1],r,t.seed+t.t*3,t.t<.147?'#ffdf47':'#fb681a',a*1.17,1.44)
+   plumeBlob(p[0],p[1],r,t.seed+elapsed*3,elapsed<.147?'#ffdf47':'#fb681a',a*1.17,1.44)
   }else{
-   plumeBlob(p[0],p[1],r,t.seed+t.t,t.dark?'#232638':'#dbdfe7',a*.68,1.14);
+   plumeBlob(p[0],p[1],r,t.seed+elapsed,t.dark?'#232638':'#dbdfe7',a*.68,1.14);
    plumeBlob(p[0]-r*.1,p[1]-r*.28,r*.79,t.seed,t.dark?'#545360':'#eceff3',a*.47)
   }
  }
@@ -6515,7 +6569,7 @@ function damageFX(mist=plumes,bursts=blasts,bodies=closeWrecks.length?cars.conca
  for(const t of bursts){
   let p=project(t.x,t.y,t.z);
   if(!p||p[3]<2.43||p[3]>128)continue;
-  const [x,y0,f,d]=p,u=t.t,opacity=clamp((d-2.43)*.22)*.92,y=y0-min(H*.102,f*(.22+u*1.72));
+  const [x,y0,f,d]=p,u=t.t+offset,opacity=clamp((d-2.43)*.22)*.92,y=y0-min(H*.102,f*(.22+u*1.72));
   const R=min(H*(mirror?1.23:.224),f*(.42+2.36*(1-Math.exp(-10*u))));
   k.globalCompositeOperation='lighter';
   glow(x,y,R*2.36,R*1.84,'255,91,14',opacity*clamp(1.4-u*1.85));
@@ -6842,29 +6896,42 @@ function makeMaps(){
    drawPaths(k,7.61,'#312a21');drawPaths(k,5.63,'#e1cca3');drawPaths(k,3.79,'#44433d');
    drawPaths(k,.56,'#b7a582')
   }else{
-   drawPaths(k,2.86,'#111717');drawPaths(k,2.16,'#a49d81');drawPaths(k,1.72,'#726d5d');
+   drawPaths(k,3.25,'#111717');drawPaths(k,2.52,'#c2b798');drawPaths(k,1.79,'#756f5d');
    drawPaths(k,.16,'#d1c39c');
    for(const j of jumps){
-    k.save();k.translate(j.x,j.z);k.rotate(-j.a);k.fillStyle='#ffce30';k.beginPath();k.moveTo(0,-11);k.lineTo(9,9);k.lineTo(-9,9);k.fill();k.restore()
+    k.save();k.translate(j.x,j.z);k.rotate(-j.a);k.fillStyle='#ffce30';k.beginPath();k.moveTo(0,-17);k.lineTo(14,14);k.lineTo(-14,14);k.fill();k.restore()
    }
   }
  }
 }
 
+// A forward-biased window, in metres. Keep all icons in the same coordinate
+// system as the streets and clamp distant units to the actual radar circle.
+const radarRange=300,radarLead=66;
 function minimap(x,y,r){
- const k=ctx,p=player;k.save();k.translate(x,y);k.beginPath();k.arc(0,0,r,0,TAU);k.closePath();k.fillStyle='#14272a';k.fill();k.strokeStyle='#fcebd8c9';k.lineWidth=2.6;k.stroke();k.clip();
- k.save();k.rotate(p.a);const factor=r*.369/58;k.scale(factor,factor);k.translate(-p.x,-p.z);
- k.drawImage(mapRadar,-2220,-2220,4440,4440);drawTagMap(1,true);
- for(let t of traps)if(t.ready&&dist(t,p)<163)trapMark(t.x,t.z,15.6);
- for(const w of closeWrecks)if(dist(w,p)<160)dot(w.x,w.z,5.9,'#ff9734');
- for(const v of traffic)if(v.live&&dist(p,v)<160)dot(v.x,v.z,v.wreck?6.3:3.72,v.wreck?'#ff9734':'#fffcec');
+ const k=ctx,p=player,scale=r/radarRange;
+ const cx=p.x-sin(p.a)*radarLead,cz=p.z-cos(p.a)*radarLead;
+ k.save();k.translate(x,y);k.beginPath();k.arc(0,0,r,0,TAU);k.closePath();
+ k.fillStyle='#14272a';k.fill();k.strokeStyle='#fcebd8c9';k.lineWidth=2.6;k.stroke();k.clip();
+ k.save();k.rotate(p.a);k.scale(scale,scale);k.translate(-cx,-cz);
+ k.drawImage(mapRadar,-2220,-2220,4440,4440);
+ const inside=v=>(v.x-cx)**2+(v.z-cz)**2<(radarRange+12)**2;
+ for(const w of closeWrecks)if(inside(w))dot(w.x,w.z,10,'#ff9734');
+ for(const v of traffic)if(v.live&&inside(v))dot(v.x,v.z,v.wreck?10:6.8,v.wreck?'#ff9734':'#fffcec');
+ for(const t of traps)if(t.ready&&inside(t))trapMark(t.x,t.z,24);
+ drawTagMap(1,true);
  for(const v of cops){
- if(!v.live)continue;if(v.wreck){dot(v.x,v.z,6.3,'#ff9734');continue}let d=dist(p,v);if(d>222)continue;
- const t=min(1,(r-6)/(factor*d)),x=p.x+(v.x-p.x)*t,z=p.z+(v.z-p.z)*t;
- dot(x,z,13,'#0c1320');dot(x,z,9.9,v.stun>1?'#818691':floor(age*5+v.id)%2?'#ff454d':'#57cfff');dot(x,z,3.5,paper)
+  if(!v.live)continue;
+  if(v.wreck){if(inside(v))dot(v.x,v.z,10,'#ff9734');continue}
+  const dx=v.x-cx,dz=v.z-cz,d=hypot(dx,dz);
+  if(d>radarRange+65)continue;
+  const t=min(1,(r-5)/(scale*max(.001,d))),mx=cx+dx*t,mz=cz+dz*t;
+  dot(mx,mz,21,'#0c1320');dot(mx,mz,16,v.stun>1?'#818691':floor(age*5+v.id)%2?'#ff454d':'#57cfff');dot(mx,mz,5.5,paper)
  }
- k.restore();poly([[0,-10],[7,7],[0,4],[-7,7]],yellow,'#050d19');k.restore()
+ k.restore();k.translate(0,radarLead*scale);
+ poly([[0,-8.4],[6.3,6.5],[0,3.6],[-6.3,6.5]],yellow,'#050d19');k.restore()
 }
+
 const starts=[['NORTH RIDGE','R3',.27],['ALDER HILLS','R4',.55],['STADIUM','EN',.12],['DOWNTOWN','R48',.28],['WEST BEACH','R10',.64],['SHIPYARD','R72',.34]];
 function chart(){
  const u=scale,w=W/u,h=H/u,D=min(h*1.032,w-385),q=D/4440;
@@ -6997,6 +7064,10 @@ function drawHUD(){
  k.save();k.translate(sx,sy);
  k.transform(1,0,-.12,1,0,0);
  rect(-88,-24,176,43,'#071124d9');rect(-88,-24,4,43,night>.24?ice:yellow);
+ if(p.rearDrive){
+  rect(-136,-24,45,24,yellow);
+  text2('RWD',-113.5,-12,12.8,inkCSS,'center',true)
+ }
  let speed=hypot(p.vx,p.vz)*3.6;
  text2(String(Math.round(speed)).padStart(3,'0'),8,-2,37.5,paper,'right');
  text2('KM/H',19,4,12.4,dim,'left');text2(p.v<-.4?'R':'D'+gear,19,-11,12,yellow,'left');
@@ -7192,9 +7263,9 @@ function recordFrame(stamp){
  }
  for(let i=0;i<gates.length;i++){let g=gates[i];if(g.live)frame.roadblocks[i]={x:g.x,z:g.z,a:g.a}}
  for(let i=0;i<traps.length;i++)if(traps[i].ready)frame.barrels.push(i);
- for(const v of plumes)if(dist(v,p)<87)frame.smoke.push({x:v.x,z:v.z,y:v.y,t:v.t,life:v.life,size:v.size,seed:v.seed,fire:v.fire,dark:v.dark});
+ for(const v of plumes)if(dist(v,p)<87)frame.smoke.push({x:v.x,z:v.z,y:v.y,vx:v.vx,vz:v.vz,t:v.t,life:v.life,size:v.size,seed:v.seed,fire:v.fire,dark:v.dark});
  for(const b of blasts)frame.flames.push({x:b.x,y:b.y,z:b.z,t:b.t,seed:b.seed});
- for(const v of particles)if(v.type==='spark'&&dist(v,p)<68)frame.sparks.push([v.x,v.y,v.z]);
+ for(const v of particles)if(v.type==='spark'&&dist(v,p)<68)frame.sparks.push([v.x,v.y,v.z,v.vx,v.vy,v.vz,v.life]);
  return frame
 }
 function trackFrame(force=false){
@@ -7334,7 +7405,7 @@ function airCamera(p,t){
 // All replay shots share one time base. A generation number distinguishes
 // a recorded vehicle from a later unit issued the same slot in the fleet.
 let dashSerial=0;
-const film={choice:'auto',paused:false,drag:null,lock:null,cuts:[],posts:[],live:'heli',source:-1};
+const film={choice:'auto',rate:1,paused:false,drag:null,lock:null,cuts:[],posts:[],live:'heli',source:-1};
 const camButtons=Array.from($('camButtons').children);
 function filmFrame(t){
  const q=sampleTape(clamp(t,feed.first,feed.end));
@@ -7588,10 +7659,32 @@ function flightDraw(){
   const s=floor(age*5)%2?-1:1;
   lampGlow(v.model,"bar"+s,.34*s,v.bar,0,1.57,1.22,s>0?'255,27,29':'40,124,255',.98)
  }
- for(const [x,y,z] of f.sparks){const o=project(x,y,z);if(o&&o[3]>1)glow(o[0],o[1],o[2]*.25,o[2]*.22,'255,192,81',1)}
- ctx.restore();damageFX(f.smoke,f.flames,bodies,f.dust);
+ const offset=max(0,t-f.t);
+ for(const [x,y,z,vx,vy,vz,life] of f.sparks){
+  if(offset>=life)continue;
+  const o=project(x+vx*offset,y+(vy-6*offset)*offset,z+vz*offset);if(o&&o[3]>1)glow(o[0],o[1],o[2]*.25,o[2]*.22,'255,192,81',1)}
+ ctx.restore();
+ damageFX(f.smoke,f.flames,bodies,f.dust,offset);
  age=stamp;
  if(mode==='replay')flightOverlay(p,f,lerp(a.speed,b.speed,u),h,shot)
+}
+// Scale only the tape clock. Every camera, cut, event and scrub position
+// remains tied to the original recording, including the crash aftermath.
+function setReplayRate(rate){
+ film.rate=rate;
+ const control=$('rateFilm'),next=rate===1?'half speed':rate===.5?'quarter speed':'normal speed';
+ control.dataset.rate=String(rate);
+ control.setAttribute('aria-label','Replay speed '+rate+'×. Tap for '+next);
+ $('rateLabel').textContent=rate+'×';
+ refresh=true
+}
+function cycleReplayRate(){
+ if(mode==='replay')setReplayRate(film.rate===1?.5:film.rate===.5?.25:1)
+}
+function advanceTape(dt){
+ if(mode!=='replay'||film.paused||film.drag!==null||document.hidden||W<=H)return;
+ feed.position=min(feed.end,feed.position+dt*film.rate);
+ if(feed.position>=feed.end)endFlight()
 }
 function setRolling(rolling){
  film.paused=!rolling;
@@ -7600,6 +7693,7 @@ function setRolling(rolling){
  refresh=true
 }
 function startDeck(){
+ setReplayRate(1);
  $('replayDeck').classList.remove('clean');$('filmView').setAttribute('aria-label','Hide replay controls');
  film.choice='auto';film.drag=null;film.lock=null;film.source=-1;film.live='heli';
  film.badge='';film.uiKey='';
@@ -7633,6 +7727,7 @@ function toggleFilm(){
 }
 for(const b of camButtons)b.onclick=()=>pickCamera(b.dataset.cam);
 $('playFilm').onclick=toggleFilm;
+$('rateFilm').onclick=cycleReplayRate;
 $('filmView').onclick=()=>{
  const clean=$('replayDeck').classList.toggle('clean');
  $('filmView').setAttribute('aria-label',clean?'Show replay controls':'Hide replay controls');refresh=true
@@ -7658,7 +7753,8 @@ for(const ev of ['pointercancel','lostpointercapture','pointerup'])seekBar.addEv
 seekBar.oninput=()=>{if(film.drag===null)seekReplay(feed.first+Number(seekBar.value)*.001)};
 function filmKey(e){
  if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggleFilm()}
+ if(e.code==='KeyS'){e.preventDefault();if(!e.repeat)cycleReplayRate()}
+ else if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggleFilm()}
  else if(e.code==='Escape'||e.code==='Enter'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)endFlight()}
  else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
   e.preventDefault();seekReplay(feed.position+(e.code==='ArrowLeft'?-1:1)*(film.paused?1/flightRate:1))
@@ -7744,9 +7840,9 @@ function finish(){
  beginFlight(high)
 }
 function help(){
- const controls='<section><b>DRIVING</b>Auto acceleration. Hold the left or right half of the middle band to steer.<p>Hold the bottom to brake or reverse. Slide sideways to drift.</p>Tap the top to toggle NOS. Ram police at 180 km/h on NOS for a takedown. Tap the radar for the map.</section>';
+ const controls='<section><b>DRIVING</b>Auto acceleration. Hold the left or right half of the middle band to steer.<p>Hold the bottom to brake or reverse. Slide sideways to drift on rear-wheel drive. Release to regain grip.</p>Tap the top to toggle NOS. Ram police at 180 km/h on NOS for a takedown. Tap the radar for the map.</section>';
  const tactics='<section><b>'+profile.name.toUpperCase()+' / '+profile.level.toUpperCase()+'</b>'+profile.tip+'<p>'+(survival?'Protect your HP. There are no roadblocks.':'Watch for police roadblocks.')+'</p>Break a police pin within '+profile.pin+' seconds. Your car rights itself after a rollover.</section>';
- const route='<section><b>'+gateGoal+' CHECKPOINTS</b>Follow mint routes for bounty, NOS'+(survival?' and up to 25 HP':'')+'. Clear all '+gateGoal+', then cross the orange exit to win.<p><b>KEYBOARD</b>A / D steer &nbsp; &bull; &nbsp; S brake<br>Shift toggles NOS &nbsp; &bull; &nbsp; Space drift<br>C rear view</p></section>';
+ const route='<section><b>'+gateGoal+' CHECKPOINTS</b>Follow mint routes for bounty, NOS'+(survival?' and up to 25 HP':'')+'. Clear all '+gateGoal+', then cross the orange exit to win.<p><b>KEYBOARD</b>A / D steer &nbsp; &bull; &nbsp; S brake<br>Shift toggles NOS &nbsp; &bull; &nbsp; Space drift<br>C rear view &nbsp; &bull; &nbsp; S replay speed</p></section>';
  panel('help',profile.city+'   /   Driver briefing',modeName(),'<div class="briefing">'+controls+tactics+route+'</div>','Got it',()=>setMode('home'))
 }
 
@@ -7823,10 +7919,7 @@ window.addEventListener('resize',()=>{resize();if(innerHeight>innerWidth)pause()
 let prev=0,lastPaint=-100,slow=0,refresh=true,previousMode='',squint=0;
 function loop(now){
  const dt=min(.095,((now-prev)||16.67)*.001);prev=now;age+=dt;
- if(mode==='replay'&&!film.paused&&film.drag===null&&!document.hidden&&W>H){
-  feed.position=min(feed.end,feed.position+dt);
-  if(feed.position>=feed.end)endFlight()
- }
+ advanceTape(dt);
  if(mode==='play'){
  focusTime=max(0,focusTime-dt);
  let left=dt*(focusTime>0?1-.31*sin(PI*focusTime/.56):1);while(left>.00001){let h=min(1/90,left);step(h);left-=h}
