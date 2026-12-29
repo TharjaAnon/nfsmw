@@ -862,11 +862,11 @@ function lightState(){
   let best=36*36;
   for(const c of cops){
    const m=c.model;
-   if(!m.show||!m.matrix)continue;
+   if(!m.show||!m.matrix||m.beaconOut)continue;
    const x=m.x-cam.x,z=m.z-cam.z,d=x*x+z*z;
    if(d<best&&x*cam.dir[0]+z*cam.dir[2]>1.8){
     best=d;roadLight[1]=m.x;roadLight[2]=m.z;
-    roadLight[3]=1-smooth(d,680,1296)
+    roadLight[3]=(c.id%2?-1:1)*(1-smooth(d,680,1296))
    }
   }
  }
@@ -1080,7 +1080,7 @@ void main(){
    float longitudinal=dot(delta,axis);
    float pulse=abs(mod(floor(effects.w*5.),2.)-step(0.,spread));
    float slant=(1.-smoothstep(.13,1.14,abs(abs(spread)-.66)))*smoothstep(-1.,.9,longitudinal)*(1.-smoothstep(.7,9.4,longitudinal));
-   b+=mix(vec3(.107,.342,1.),vec3(1.,.057,.025),pulse)*slant*lampInfo.w*(.24+.58*wet)*(.39+.61*g.r);
+   b+=mix(vec3(.107,.342,1.),vec3(1.,.057,.025),(lampInfo.w<0.?1.-pulse:pulse))*slant*abs(lampInfo.w)*(.24+.58*wet)*(.39+.61*g.r);
    if(seine){
     float leaf=step(.902,g.b)*smoothstep(.6,.966,side)*blend;
     b=mix(b,vec3(.849,.365,.061),leaf*.83);
@@ -1930,13 +1930,13 @@ function expressCar(kind,id,target){
   }
   box(s*.548,.229,-L-.011,.569,.181,.058,carbon);
   lensBox(lenses,'head'+s,s*.629,lights-.041,-L-.038,.438,.067,.061,0xd8ffff,3);
-  lensBox(lenses,'grille'+s,s*.295,.349,-L-.047,.193,.056,.024,s>0?0xff283c:0x1463ff,s>0?13:14);
+  lensBox(lenses,'grille'+s,s*.295,.349,-L-.047,.193,.056,.024,s>0?0xff283c:0x1463ff,(s>0)!==!!(id&1)?13:14);
   box(s*.616,.321,L+.009,.568,.298,.052,carbon);
   lensBox(lenses,'tail'+s,s*.573,.563,L+.021,.668,.059,.044,0xff172a,3);
   box(s*.866,.467,L+.021,.063,.143,.044,0xff283a,3);
   box(s*.168,.327,L+.017,.138,.114,.116,metallicGrey,1);
   box(s*.168,.343,L+.081,.112,.083,.013,carbon);
-  lensBox(lenses,'bar'+s,s*.269,h+.052,0,.514,.082,.168,s>0?0xff152d:0x196aff,s>0?13:14);
+  lensBox(lenses,'bar'+s,s*.269,h+.052,0,.514,.082,.168,s>0?0xff152d:0x196aff,(s>0)!==!!(id&1)?13:14);
   if(hyper){
    beam([s*.605,.771,1.791],[s*.605,1.073,2.072],.043,carbon,0,4);
    box(s*1.026,.971,2.067,.049,.209,.36,accent,1,true);
@@ -2014,9 +2014,9 @@ function fleetCar(kind,color,id,target=null){
   if(cop){
    if(!local)wall(s*(w+.044),.46,-.035,-1.59*s,.266,door,6,label(4),1);
    if(!local)box(s*(w+.026),.386,0,.036,.069,1.977,kind==='interceptor'?0x1a50c1:0x145aaa,3);
-   lensBox(lenses,"bar"+s,s*.34,h+.115,pickup?-.32:0,.63,.113,.245,s===1?0xff1636:0x126aff,s===1?13:14);
+   lensBox(lenses,"bar"+s,s*.34,h+.115,pickup?-.32:0,.63,.113,.245,s===1?0xff1636:0x126aff,(s>0)!==!!(id&1)?13:14);
    box(s*.477,.203,-L-.123,.092,utility?.789:.637,.12,black,0,true);
-   lensBox(lenses,"grille"+s,s*.32,lights,-L-.088,.16,.074,.034,s===1?0xff253a:0x1662ff,s===1?13:14);
+   lensBox(lenses,"grille"+s,s*.32,lights,-L-.088,.16,.074,.034,s===1?0xff253a:0x1662ff,(s>0)!==!!(id&1)?13:14);
    if(!local&&kind==='interceptor')box(s*.224,b+.007,(A-L)*.5,.211,.019,L+A,0x0e4098,1)
   }
   if(taxi&&!local)for(let i=0;i<8;i++)box(s*(w+.03),b-.213+.07*(i%2),i*.175-.655,.021,.081,.174,black);
@@ -2667,7 +2667,7 @@ function openExit(){
  const choices=best.length?best:fallback.length?fallback:emergency;
  const q=closeExit()||choices[floor(Math.random()*choices.length)]||tags.slice().sort((a,b)=>dist(b,player)-dist(a,player))[0];
  const model=slots[25];
- checkpointFrame(q.e.w,model,true);
+ checkpointFrame(gateSpan(q.e),model,true);
  escapeGate={...q,tx:-sin(q.a),tz:-cos(q.a),model,id:gateGoal,zone:district(q.x,q.z),at:Infinity,opened:time};
  lastEscape=escapeGate;exitMarkers=[escapeGate];exitTime=time;
  tag('EXIT OPEN   /   '+localZone(escapeGate.zone),3);
@@ -2699,17 +2699,20 @@ function routePulse(){
 function ramReady(){return boost&&player.v+1e-7>=ramSpeed&&!player.toss}
 
 
+// Use one span for geometry, route exports and swept crossings, right
+// out to the outside of the sidewalks. The pylons stand beyond that span.
+function gateSpan(road){return road.w+lip+walkWidth}
 function checkpointFrame(w,m,exit=false){
  if(m.sprint===!!sprint&&m.span===w&&m.finish===exit)return;
  const ink=exit?0x281e18:0x092635,turquoise=exit?0xff941e:sprint?0xffffff:0x24ffd4,white=0xf0ffff;
  const panel=(x,y,z,width,height,c)=>wall(x,y,z,width,height,c,3);
  for(const dir of [-1,1]){
-  const x=dir*(w-.15);
+  const x=dir*(w+.28);
   box(x,0,0,.48,6.78,.48,ink,3,true);
   box(x,.18,0,.51,6.2,.51,turquoise,3);
   for(let y of [.43,.97,1.51])box(x,y,0,.54,.24,.54,ink,3);
   box(x,5.98,0,.71,.8,.7,white,3,true);
-  box(dir*(w-.94),6.34,0,1.77,.42,.39,turquoise,3,true);
+  box(dir*(w-.57),6.34,0,1.77,.42,.39,turquoise,3,true);
   for(let z of [-.35,.35]){
    panel(dir*(w-1.25),3.12,z,1.47,2.73,ink);
    for(let h of [3.48,4.54]){
@@ -2718,7 +2721,7 @@ function checkpointFrame(w,m,exit=false){
    }
   }
  }
- box(0,6.32,0,2*w-.55,.18,.17,turquoise,3,true);
+ box(0,6.32,0,2*w+.56,.18,.17,turquoise,3,true);
  box(0,5.76,0,5.44,1.38,.36,ink,3,true);
  if(exit===2){
   for(const z of [-.208,.208])for(let i=0;i<12;i++)for(let j=0;j<3;j++)
@@ -2734,13 +2737,19 @@ function checkpointFrame(w,m,exit=false){
    face([dir*.67,h+.27,z],[0,h,z],[0,h+.26,z],[dir*.67,h+.53,z],turquoise,3)
   }
  }
- // Split the strip into short pieces to follow the road's cross slope.
- const pieces=Math.ceil(2*w/.8),unit=2*w/pieces;
- for(let j=0;j<pieces;j++){
-  const x=-w+unit*(j+.5);
-  for(let row=0;row<2;row++)flat(x,.066,row*.55-.275,unit,.55,(row+j)%2?(exit?0xffc665:sprint?0xffffff:0xbefff1):(exit?0x281a19:0x0d4e51),3);
-  for(let z of [-.68,.68])flat(x,.065,z,unit,.2,turquoise,3)
+ // Draw the outer tiles on top of the raised curb and pavement.
+ const kerb=w-walkWidth;
+ let tile=0;
+ function stripe(start,end,y){
+  const n=Math.ceil((end-start)/.8),unit=(end-start)/n;
+  for(let j=0;j<n;j++,tile++){
+   const x=start+unit*(j+.5);
+   for(let row=0;row<2;row++)flat(x,y,row*.55-.275,unit,.55,(row+tile)%2?(exit?0xffc665:sprint?0xffffff:0xbefff1):(exit?0x281a19:0x0d4e51),3);
+   for(let z of [-.68,.68])flat(x,y,z,unit,.2,turquoise,3)
+  }
  }
+ stripe(-w,-kerb,.215);stripe(-kerb,kerb,.066);stripe(kerb,w,.215);
+ for(const x of [-kerb,kerb])face([x,.066,-.78],[x,.215,-.78],[x,.215,.78],[x,.066,.78],turquoise,3);
  m.data=new Float32Array(list);list=[];m.span=w;m.sprint=!!sprint;m.finish=exit;m.rebuild=true
 }
 function safeGate(t){
@@ -2761,7 +2770,7 @@ function startTags(){
  for(let m of slots)m.show=false;
  const add=t=>{
   const id=tags.length,model=slots[id],zone=district(t.x,t.z);
-  checkpointFrame(t.e.w,model,sprint&&id===gateGoal-1?2:false);
+  checkpointFrame(gateSpan(t.e),model,sprint&&id===gateGoal-1?2:false);
   tags.push({...t,tx:-sin(t.a)*(sprint?t.dir:1),tz:-cos(t.a)*(sprint?t.dir:1),id,model,zone,at:Infinity})
  };
  pursuitPlan=sprint?.plan||roadPlan(sample(startRoad||edge('EN'),startAlong),targetMetres[country],gateGoal);
@@ -2838,7 +2847,7 @@ function tagStep(dt,x0,z0){
   if((d0<0)===(d1<0)&&d1!==0||abs(d0-d1)<.00001)continue;
   const u=clamp(d0/(d0-d1));
   const side=(lerp(z0,p.z,u)-t.z)*t.tx-(lerp(x0,p.x,u)-t.x)*t.tz;
-  if(abs(side)>t.e.w+.12)continue;
+  if(abs(side)>gateSpan(t.e)+.001)continue;
   if(t===escapeGate){escapeWin();return}
   t.at=time;foundTags.add(t.id);runTags++;tagPulse=1;
   markAction('Gate '+runTags,4);
@@ -5477,7 +5486,7 @@ function shatter(v,x,z,energy,credited,fromFire=false){
  const rollIt=energy>48||fromFire&&energy>29||abs(side)>.68&&energy>30;
  const hard=energy>82||energy>59&&fxRand()<.24||energy>45&&fromFire&&fxRand()<.31;
  throwDriver(v,energy,fromFire&&energy>28,credited);
- v.damage=1;v.wreck=true;v.block=false;v.los=false;v.wreckAge=0;v.stun=9;
+ v.damage=1;v.wreck=true;v.scrapPush=false;v.block=false;v.los=false;v.wreckAge=0;v.stun=9;
  v.burning=hard||fromFire||energy>49;
  v.fuse=hard?fxRange(.17,.54):-1;
  v.fire=v.burning?fxRange(5,10):0;v.popped=false;
@@ -5590,6 +5599,12 @@ function blast(v){
 }
 function wreckMotion(v,dt){
  v.wreckAge+=dt;
+ if(v.scrapPush&&v.grounded){
+  const speed=hypot(v.vx,v.vz);
+  const drag=Math.exp(-dt*(.46+1.18*smooth(speed,12,47)));
+  v.vx*=drag;v.vz*=drag;
+  if(speed<.25)v.scrapPush=false
+ }
  if(!v.toss){v.toss=true;v.sleeping=true;v.grounded=true;v.spring=v.lean=v.nod=0}
  bodyStep(v,dt);
  if(v.fuse>=0){v.fuse-=dt;if(v.fuse<=0)blast(v)}
@@ -5665,6 +5680,41 @@ function patch(a,b){
  let x=0,z=0;if(!pts.length)return {x:(a.x+b.x)/2,z:(a.z+b.z)/2};
  for(const v of pts){x+=v.x;z+=v.z}return {x:x/pts.length,z:z/pts.length}
 }
+// A dead patrol shell yields when pushed. Use its lightweight contact
+// response only after destruction, including retired shells in the city.
+function pushPatrolShell(v,s,nx,nz,depth){
+ const dx=s.x-v.x,dz=s.z-v.z;
+ const side=dx*v.rx+dz*v.rz;
+ const closing=max(0,(v.vx-s.vx)*nx+(v.vz-s.vz)*nz);
+ const amount=max(0,depth-.001)+.002;
+ s.x+=nx*amount*.963;s.z+=nz*amount*.963;
+ v.x-=nx*amount*.037;v.z-=nz*amount*.037;
+ if(closing<.01)return true;
+ const transfer=closing*.946,loss=closing*.054;
+ v.vx-=nx*loss;v.vz-=nz*loss;
+ s.vx+=nx*transfer;s.vz+=nz*transfer;
+ const id=carsKey(v)*1048576+carsKey(s);
+ if(closing>1.7&&(contacts.get(id)??-1)<time){
+  contacts.set(id,time+.34);
+  // Kick the loose chassis away from the line of travel. A glancing
+  // scrape transfers less spin than hitting one of the corners.
+  const sign=abs(side)>.11?Math.sign(side):(s.id%2?1:-1);
+  const kick=sign*min(12,closing*.26)*abs(nx*v.fx+nz*v.fz);
+  s.vx+=v.rx*kick;s.vz+=v.rz*kick;
+  s.spin=clamp(s.spin+sign*min(3.4,closing*.078),-4.9,4.9);
+  s.sleeping=false;s.scrapPush=true;
+  const x=(s.x+v.x)*.5,z=(s.z+v.z)*.5;
+  if(closing>12){
+   s.vy=max(s.vy,min(2.8,closing*.05));s.rv=clamp(s.rv+kick*.145,-3,3)
+  }
+  if(dist(s,player)<72){
+   kickDust(x,z,s.vx*.15,s.vz*.15,closing,2);
+   if(closing>8)burst(x,.36,z,5,'spark');
+   if(v===player&&mode==='play'){hitSound(min(.32,closing*.007));shake=max(shake,min(.13,closing*.003))}
+  }
+ }
+ return true
+}
 function collidePair(a,b){
  if(sprint&&a.cop&&b.rival)[a,b]=[b,a];
  let dx=b.x-a.x,dz=b.z-a.z;if(abs(dx)>6.7||abs(dz)>6.7)return false;
@@ -5674,6 +5724,8 @@ function collidePair(a,b){
  const v=i<2?a:b,x=i%2?v.rx:v.fx,z=i%2?v.rz:v.fz,q=x*dx+z*dz,d=interval(a,x,z)+interval(b,x,z)-abs(q);
  if(d<=0)return false;if(d<depth){depth=d;nx=q<0?-x:x;nz=q<0?-z:z}
  }
+ if(b.cop&&b.wreck&&!a.wreck&&!a.toss)return pushPatrolShell(a,b,nx,nz,depth);
+ if(a.cop&&a.wreck&&!b.wreck&&!b.toss)return pushPatrolShell(b,a,-nx,-nz,depth);
  if(sprint){
   if(civilShield(a,b))return clearTraffic(a,b,nx,nz,depth);
   if(civilShield(b,a))return clearTraffic(b,a,-nx,-nz,depth)
@@ -6116,6 +6168,7 @@ function trafficStart(v,e,s,dir,offset){
 let startRoad=null,startAlong=51;
 function reset(){
  runNumber++;
+ tailHistory=new WeakMap();
  release();resetFeed();clearPeople();startPursuit();
   resetBill();
  const e=startRoad||edge('EN'),start=sample(e,startAlong,min(3.15,e.w*.31));
@@ -6941,6 +6994,8 @@ function step(dt){
  }
  score+=dt*(19+abs(player.v)*.72)*heat;
  if(caught>=1||(survival&&player.hp<=0)){finish();return}
+ rememberBoost(player,boost);
+ if(sprint)for(const v of sprint.rivals)rememberBoost(v,v.run.boosting&&inRace(v.run));
  trackFrame();
  for(let i=particles.length-1;i>=0;i--){let v=particles[i];v.life-=dt;if(v.life<=0){particles.splice(i,1);continue}
  v.x+=v.vx*dt;v.z+=v.vz*dt;v.y+=v.vy*dt;v.vy-=dt*(v.type==='spark'?12:2)}
@@ -7085,6 +7140,7 @@ function stage(){
  cameraFrame();visibleScene();
  for(const v of cars){
  const m=v.model,d=hypot(v.x-cam.x,v.z-cam.z);
+ if(v.cop)m.beaconOut=!!v.wreck;
  let a=(v.x-cam.x)*cam.dir[0]+(v.z-cam.z)*cam.dir[2];
  m.show=v.live&&d<202&&a> -4.5&&(a<6||abs((v.x-cam.x)*cam.right[0]+(v.z-cam.z)*cam.right[2])<a*W*.5/cam.F+9);
  if(m.show&&!home&&d<6.1&&a<5&&abs((v.x-cam.x)*cam.right[0]+(v.z-cam.z)*cam.right[2])<1.36)m.show=false;
@@ -7139,9 +7195,9 @@ function localScreen(v,x,y,z){
 }
 // Vary speed feedback within a bounded lens. Follow the actual direction of
 // travel through slip, without looking at a different street over the verge.
-const chase={yawRate:0,grade:0,lift:0,drawback:1,streakPhase:0};
+const chase={bend:0,crashBack:0,yawRate:0,grade:0,lift:0,drawback:1,streakPhase:0};
 function initChase(){
- Object.assign(chase,{crashBack:0,yawRate:0,grade:gradeAlong(player.a),lift:0,drawback:1,streakPhase:0})
+ Object.assign(chase,{bend:0,crashBack:0,yawRate:0,grade:gradeAlong(player.a),lift:0,drawback:1,streakPhase:0})
 }
 function gradeAlong(a){
  const x=sin(a)*3,z=cos(a)*3;
@@ -7156,6 +7212,8 @@ function tickChase(dt){
  const aim=clamp(error*10.9,-2.34,2.34);
  chase.yawRate=lerp(chase.yawRate,aim,1-Math.exp(-dt*19));
  camAngle=wrap(camAngle+dt*chase.yawRate);
+ const cornerLoad=smooth(abs(chase.yawRate),.34,1.6);
+ chase.bend=lerp(chase.bend,cornerLoad,1-Math.exp(-dt*(cornerLoad>chase.bend?6.2:3.9)));
  chase.grade=lerp(chase.grade,gradeAlong(camAngle),1-Math.exp(-dt*6.4));
  camLift=lerp(camLift,p.y,1-Math.exp(-dt*7));
  const q=nearest(p.x+sin(camAngle)*8.9,p.z+cos(camAngle)*8.9,null,null,true);
@@ -7166,36 +7224,75 @@ function tickChase(dt){
 function chaseCamera(){
  const p=player,mirror=showMirror=held('mirror'),a=camAngle+(mirror?PI:0),s=sin(a),c=cos(a);
  const aspect=W/H,angle=clamp(aspect,1.42,2.6);
- // Keep corner framing at the cruising lens. NOS opens the lens without
- // the follow distance moving in to cancel the effect on wide screens.
- const baseFov=min(50.5+pace*5.4,2*Math.atan(Math.tan((91+pace*7)*PI/360)/angle)*180/PI);
- const wideLimit=2*Math.atan(Math.tan(107*PI/360)/angle)*180/PI;
- const fov=baseFov+night*min(7.6,wideLimit-baseFov);
+ // Bring the lane markings into the foreground. Let the lens open
+ // before lowering the boom, keeping the corner exit above the wing.
+ const straight=1-.54*chase.bend;
+ const rush=pace*straight*(1-chase.crashBack)*(mirror?.25:1);
+ const kick=night*(.26+.74*pace)*(1-chase.crashBack);
+ const lensAt=deg=>2*Math.atan(Math.tan(deg*PI/360)/angle)*180/PI;
+ const baseFov=min(50.5+pace*5.4+5.9*rush,lensAt(91+pace*7+9*rush));
+ const fov=baseFov+kick*min(9.1,lensAt(116)-baseFov);
  const lens=Math.tan(fov*PI/360);
- const d=(2.19+3.12/Math.tan(baseFov*PI/360)+.30*night)*chase.drawback+.18*shockZ+1.9*(chase.crashBack||0);
- const lean=.14*turnLean+.115*shockX;
+ const d=(2.19+(3.12-.13*rush)/Math.tan(baseFov*PI/360)+.26*kick)*chase.drawback+.18*shockZ+1.9*chase.crashBack;
+ const vibration=(.005*rush+.011*kick)*sin(age*37.2);
+ const lean=.14*turnLean+.115*shockX+vibration;
  const jitter=.064*shake;
  const X=p.x+s*d+c*lean+jitter*sin(age*94),Z=p.z+c*d-s*lean;
  const h=altitude(p.x,p.z),grade=chase.grade*(mirror?-1:1);
- const base=3.18-.37*pace-.13*night+chase.lift+.73*camLift+.55*(chase.crashBack||0);
+ const base=3.18-.37*pace-.79*rush-.115*kick+chase.lift+.73*camLift+.55*chase.crashBack+vibration*.58;
  const y=max(h+base-grade*d,altitude(X,Z)+1.35)+jitter*cos(107*age);
  // Keep the car's screen position stable even while cresting hills.
- const pitch=Math.atan2(y-h-.62-.8*camLift,d)-Math.atan(lens*.197);
+ const pitch=Math.atan2(y-h-.62-.8*camLift,d)-Math.atan(lens*(.197+.086*rush+.033*kick));
  const lx=p.x-s*10-.27*c*turnLean,lz=p.z-c*10+.27*s*turnLean;
  Object.assign(cam,{x:X,y:y-altitude(X,Z),z:Z,look:[lx,y-(d+10)*Math.tan(pitch)-altitude(lx,lz),lz],fov,effect:[p.x,p.z,night,age]});
  placeChassis(heroCar,p.x,p.y+p.spring,p.z,p.a,bodyPitch(p),bodyBank(p),p.center,p.toss?!p.grounded:p.air)
 }
+// Preserve a small bright core when the 3D lightbar becomes sub-pixel.
+// Position it on the actual lens, using the same phase as the shader.
+function patrolBeacon(v,d,mirror=false,air=false){
+ const m=v.model;
+ if(v.wreck||v.stun>=1.4||!m||!m.show||d>=202)return;
+ const s=(floor(age*5)+v.id)%2?-1:1;
+ const lensPos=lens(m,'bar'+s,s*.34,v.bar,0);
+ if(!lensPos)return;
+ const pt=localScreen(m,...lensPos);
+ if(!pt||pt[3]<2||pt[0]<-12||pt[0]>W+12||pt[1]<-12||pt[1]>H+12)return;
+ if(!air){
+  const key=mirror?'mirrorRay':'mainRay';
+  let ray=m[key];
+  if(!ray||abs(age-ray.stamp)>.092||abs(cam.x-ray.x)+abs(cam.z-ray.z)>5||
+     abs(m.x-ray.X)+abs(m.z-ray.Z)>5){
+   let clear=!blocked(cam.x,cam.z,m.x,m.z,.05);
+   const top=altitude(m.x,m.z)+m.y+v.bar;
+   for(let k=8;k<d-4&&clear;k+=9){
+    const u=k/d;
+    if(altitude(lerp(cam.x,m.x,u),lerp(cam.z,m.z,u))>lerp(cam.y,top,u)-.02)clear=false
+   }
+   ray=m[key]={stamp:age,x:cam.x,z:cam.z,X:m.x,Z:m.z,clear}
+  }
+  if(!ray.clear)return
+ }
+ const [x,y,f]=pt,color=s>0?'255,20,32':'19,104,255';
+ const a=smooth(d,37,57)*(1-smooth(d,172,202));
+ const size=max(mirror?3.7:6.4,max(f*1.36,(mirror?5.4:10.9)*scale));
+ glow(x,y,size*1.33,size*.87,color,a*.91);
+ glow(x,y,size*1.92,max(1.2,size*.135),color,.85*a);
+ glow(x,y,size*.428,size*.322,color,a);
+ glow(x,y,max(1.3,size*.165),max(1.2,size*.146),s>0?'255,156,125':'172,223,255',a*.86)
+}
 function fleetGlow(v,mirror=false){
  if(!v.model.show||v.wreck)return;
  const m=v.model,d=dist(m,cam);
- if(d>78||d<1.45)return;
+ if(d<1.45||d>(v.cop?202:78))return;
+ if(v.cop&&d>37)patrolBeacon(v,d,mirror);
+ if(d>78)return;
  const forward=((cam.x-m.x)*sin(m.a)+(cam.z-m.z)*cos(m.a))/max(d,.01);
  const front=forward<0,face=smooth(abs(forward),.17,.67),fade=1-smooth(d,54,78);
  if(d>12&&blocked(cam.x,cam.z,m.x,m.z,.05))return;
  for(let s of [-1,1]){
   if(v.cop&&v.stun<1.4){
-   const col=s>0?'255,25,30':'38,122,255',strong=(s>0)===(floor(age*5)%2===0);
-   const a=(strong?.96:.18)*fade;
+   const col=s>0?'255,25,30':'38,122,255',strong=(s>0)===((floor(age*5)+v.id)%2===0);
+   const a=(strong?.96:.18)*fade*(1-smooth(d,37,62));
    lampGlow(m,"bar"+s,s*.34,v.bar,front?-.124:.124,mirror?1.54:1.13,.59,col,a);
    lampGlow(m,"bar"+s,s*.34,v.bar,front?-.124:.124,1.61,.082,col,a*.72);
    if(front&&!(v.broken&1))lampGlow(m,"grille"+s,s*.32,v.lights+.037,-v.L-.105,.45,.25,col,a*face)
@@ -7212,11 +7309,79 @@ function fleetGlow(v,mirror=false){
 function shine(v,x,y,z,w,h,c,a=1){
  const o=localScreen(v,x,y,z);if(o&&o[3]>.45)glow(o[0],o[1],min(W,o[2]*w),min(H,o[2]*h),c,a)
 }
+// A short history of real poses keeps NOS trails attached through turns.
+// Sample by time so a 30 Hz screen gets the same length as a 60 Hz one.
+let tailHistory=new WeakMap();
+const pastShell={};
+function rememberBoost(v,lit){
+ let h=tailHistory.get(v);
+ if(!lit||v.toss||!v.live){if(h)h.count=0;return}
+ if(!h){h={pos:0,count:0,samples:Array.from({length:18},()=>({}))};tailHistory.set(v,h)}
+ const a=h.samples[h.pos];h.pos=(h.pos+1)%18;h.count=min(18,h.count+1);
+ a.t=time;a.x=v.x;a.z=v.z;a.y=v.y+v.spring;a.a=v.a;a.pitch=bodyPitch(v);a.bank=bodyBank(v);
+ a.token=v.token;a.cut=v.replayCut||0;a.air=v===player?v.air:!v.grounded
+}
+function tailPose(v,delay,t,slot){
+ if(t!==undefined){
+  if(t-delay<feed.first)return;
+  const {x,y,u}=sampleTape(t-delay);
+  const a=slot<0?x.hero:x.traffic[slot],b=slot<0?y.hero:y.traffic[slot];
+  if(!a||!b||a.token!==v.token||b.token!==v.token||a.cut!==v.cut||b.cut!==v.cut)return;
+  return mixPose(a,b,u,y.t-x.t)
+ }
+ const h=tailHistory.get(v);
+ if(!h||h.count<2)return;
+ const at=time-delay;
+ for(let i=1;i<h.count;i++){
+  const idx=(h.pos+17-i)%18,a=h.samples[idx],b=h.samples[(idx+1)%18];
+  if(a.token!==v.token||a.cut!==(v.replayCut||0))return;
+  if(a.t<=at||i===h.count-1)return mixPose(a,b,clamp((at-a.t)/max(.00001,b.t-a.t)),b.t-a.t)
+ }
+}
+function tailRibbons(v,m,t,slot){
+ if(!m.show||v.wreck||v.broken&2||v.toss)return;
+ const speed=hypot(v.vx,v.vz),range=dist(m,cam);
+ const back=(cam.x-m.x)*sin(m.a)+(cam.z-m.z)*cos(m.a);
+ if(speed<3||range>74||back<2.8||back<range*.26)return;
+ const span=min(6.7,back*.375,speed*.103);
+ const past=tailPose(v,span/speed,t,slot);
+ if(!past||dist(past,v)>span+1.3||abs(wrap(v.a-past.a))>.58)return;
+ placeChassis(pastShell,past.x,past.y,past.z,past.a,past.pitch,past.bank,m===heroCar?.69:v.center??cars[slot]?.center??.68,past.air);
+ const amp=(.53+.47*smooth(speed,9,46))*(1-smooth(range,48,74));
+ for(const side of [-1,1]){
+  const l=lens(m,'tail'+side,side*.688,.659,2.322);
+  if(!l)continue;
+  const a=localScreen(m,...l),b=localScreen(pastShell,...l);
+  if(!a||!b||b[3]<.67||a[3]<1)continue;
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=hypot(dx,dy);
+  if(len<.65||len>W*.6)continue;
+  const w=clamp(a[2]*.043,.55*scale,3.6*scale);
+  const nx=-dy/len*w,ny=dx/len*w;
+  function ribbon(base,end,hot,mid,fade){
+   const g=ctx.createLinearGradient(a[0],a[1],b[0],b[1]);
+   g.addColorStop(0,hot);g.addColorStop(.44,mid);g.addColorStop(1,fade);
+   ctx.beginPath();
+   ctx.moveTo(a[0]+nx*base,a[1]+ny*base);ctx.lineTo(b[0]+nx*end,b[1]+ny*end);
+   ctx.lineTo(b[0]-nx*end,b[1]-ny*end);ctx.lineTo(a[0]-nx*base,a[1]-ny*base);
+   ctx.closePath();ctx.fillStyle=g;ctx.fill()
+  }
+  ctx.globalAlpha=amp;
+  ribbon(3.15,4.7,'#e80a1b80','#f400124f','#f0001200');
+  ribbon(1.25,1.62,'#ff1626fb','#ff05159e','#fa001000');
+  ribbon(.43,.25,'#ffc597ff','#ff44239c','#ff270000');
+  ctx.globalAlpha=1;glow(a[0],a[1],w*7.6,w*3.12,'255,14,16',amp*.8)
+ }
+}
+
 function drawFX(home){
  let k=ctx,red='255,18,13',blueGlow='15,98,255',gold='255,167,64',white='186,222,255';
  k.save();
  k.globalCompositeOperation='lighter';
  for(let v of cars)fleetGlow(v);
+ if(!home&&!showMirror){
+  if(boost)tailRibbons(player,heroCar);
+  if(sprint)for(const v of sprint.rivals)if(v.run.boosting&&inRace(v.run)&&v.model.show)tailRibbons(v,v.model)
+ }
  if(home||showMirror){
  for(let s of [-1,1]){
  for(let i=0;i<2;i++){
@@ -7262,15 +7427,16 @@ function drawFX(home){
  let vignette=k.createRadialGradient(W*.5,H*.46,H*.27,W*.5,H*.52,W*.59);vignette.addColorStop(0,'rgba(4,10,29,0)');vignette.addColorStop(1,'rgba(3,8,22,.43)');k.fillStyle=vignette;k.fillRect(0,0,W,H);
  if(!home&&impact>.35){k.fillStyle='rgba(255,82,26,'+(impact-.35)*.43+')';k.fillRect(0,0,W,H)}
  if(!home&&(pace>.12||night>.01)){
- const energy=pace*1.035+night*.83;
+ const energy=pace*1.17+night*(.48+.59*pace);
+ const vanishing=clamp(.5+cam.dir[1]*cam.F/H,.20,.48);
  k.save();k.lineCap='round';
- for(let i=0;i<66;i++){
+ for(let i=0;i<86;i++){
   let a=i*2.39996,t=(chase.streakPhase+i*.817)%1,len=.33+t*t*.35;
   let dx=cos(a),dy=sin(a);
   if(dy<-.42||abs(dx)<.43)continue;
-  let x=dx*W,y=dy*H,stretch=(.015+.058*energy+.027*night)*(.31+t);
+  let x=dx*W,y=dy*H,stretch=(.015+.067*energy+.038*night)*(.31+t);
   k.strokeStyle='rgba(209,239,255,'+clamp((len-.3)*energy*2.28,0,.66)+')';k.lineWidth=scale*(.92+(i%4)*.42);
-  k.beginPath();k.moveTo(W*.5+x*len,H*.365+y*len);k.lineTo(W*.5+x*(len+stretch),H*.365+y*(len+stretch));k.stroke()
+  k.beginPath();k.moveTo(W*.5+x*len,H*vanishing+y*len);k.lineTo(W*.5+x*(len+stretch),H*vanishing+y*(len+stretch));k.stroke()
  }
  k.restore()
  }
@@ -7534,7 +7700,7 @@ function raceCop(c,dt){
  const a=c.chaseAim;c.brk=c.v>a.want+2;
  driveToward(c,a.x,a.z,a.want,dt)
 }
-function sprintHP(r){return Math.ceil(r.i?100*clamp(1-r.v.damage):r.v.hp)}
+function sprintHP(r){return Math.ceil(r.i?100*clamp(1-r.v.damage)-1e-8:r.v.hp)}
 function eliminate(r,reason){
  if(!competing(r))return;
  r.reason=reason;r.dnf=true;r.outAt=time;r.boosting=false;
@@ -7775,22 +7941,31 @@ function locateRunner(r){
  if(r.along>r.peak+2){r.peak=r.along;r.last=time}
 }
 function passRunner(r,x0,z0){
- const v=r.v,t=tags[r.gates];if(!t||v.wreck||r.dnf)return;
+ const v=r.v,t=tags[r.gates];if(!t||v.wreck||r.dnf||sprintHP(r)<=0)return;
  const before=(x0-t.x)*t.tx+(z0-t.z)*t.tz,after=(v.x-t.x)*t.tx+(v.z-t.z)*t.tz;
  if(before>=0||after<0||after-before<.00001||hypot(v.x-x0,v.z-z0)>12)return;
  const u=-before/(after-before);
- if(abs((lerp(z0,v.z,u)-t.z)*t.tx-(lerp(x0,v.x,u)-t.x)*t.tz)>t.e.w+.12)return;
+ if(abs((lerp(z0,v.z,u)-t.z)*t.tx-(lerp(x0,v.x,u)-t.x)*t.tz)>gateSpan(t.e)+.001)return;
  r.gates++;r.along=r.peak=t.metres;r.last=time;
  const final=r.gates===tags.length;
  if(final)r.elapsed=time-(1-u)*sprint.delta;
+ // The finish is a separate timing line. Award one repair per ordered
+ // checkpoint to every car still racing, even when NOS is already full.
  if(v!==player){
-  if(!final)r.charge=min(1,r.charge+.24);
+  if(!final){
+   r.charge=min(1,r.charge+.24);
+   v.damage=max(0,v.damage-.1)
+  }
   return
  }
  t.at=time;foundTags.add(t.id);runTags=r.gates;
  markAction(final?'Finish':'Gate '+runTags,4);
  if(final){route=[];guideTarget=null;return}
- const refill=min(.24,1-v.nos);v.nos=min(1,v.nos+.24);tagDetail=refill>.005?'NOS +'+Math.round(100*refill)+'%':'';tagPulse=.82;
+ const refill=min(.24,1-v.nos),beforeHP=Math.ceil(v.hp);
+ v.nos=min(1,v.nos+.24);v.hp=min(100,v.hp+10);v.damage=1-v.hp/100;
+ if(v.hp>=25)v.warned=false;
+ const recovered=Math.ceil(v.hp)-beforeHP;
+ tagDetail=[recovered?'HP +'+recovered:'HP FULL',refill>.005?'NOS +'+Math.round(100*refill)+'%':''].filter(Boolean).join('   /   ');tagPulse=1;
  tag('CHECKPOINT  '+runTags+' / '+(tags.length-1),.97);updateRoute()
 }
 function stepSprint(x,z,dt){
@@ -8051,7 +8226,7 @@ function raceReport(kind,title,s){
   rows+='<div class="driverRow'+(r===me?' me':r.dnf?' out':'')+'"><i style="background:'+r.ink+'"></i><b>'+(r.dnf?'–':r.rank)+'</b>'+r.name+'<strong>'+result+'</strong></div>'
  }
  $('runBadge').innerHTML='<div class="standings"><header>'+(paused?'Live standings':'Final standings')+'</header>'+rows+
-  (paused?'<p>Gates refill NOS only. Finish first or outlast every rival. A bust or wreck ends your run.</p>':'')+'</div>';
+  (paused?'<p>Checkpoints restore 10 HP and 24% NOS. Finish first or outlast every rival. A bust or wreck ends your run.</p>':'')+'</div>';
  fitReport()
 }
 function showCourse(yes){
@@ -8109,7 +8284,7 @@ for(const b of $('distances').children)b.onclick=()=>{courseKm=parseInt(b.textCo
 $('saveRace').onclick=()=>{
  if(!racePlan)return;
  const {legs,marks,origin,length}=racePlan;
- const gate=(t,id)=>({id,road:t.e.id,s:t.s,dir:t.dir||1,x:t.x,z:t.z,tx:t.tx*(t.dir||1),tz:t.tz*(t.dir||1),halfWidth:t.e.w,metres:t.metres||0});
+ const gate=(t,id)=>({id,road:t.e.id,s:t.s,dir:t.dir||1,x:t.x,z:t.z,tx:t.tx*(t.dir||1),tz:t.tz*(t.dir||1),halfWidth:gateSpan(t.e),metres:t.metres||0});
  const spec={format:'heatshift-sprint-1',country,racers:fieldSize,metres:length,
    legs:legs.map(v=>({road:v.e.id,dir:v.dir,from:v.s,to:v.f})),
    start:gate(origin,0),checkpoints:marks.slice(0,-1).map((t,i)=>gate(t,i+1)),finish:gate(marks.at(-1),marks.length)};
@@ -8475,7 +8650,7 @@ function mirrorView(){
  cameraFrame();visibleScene();
  heroCar.show=false;
  for(let o of scenery)if(hypot(cam.x-o.cx,cam.z-o.cz)>177)o.show=false;
- for(let c of cars){let m=c.model;m.show=c.live&&dist(cam,m)<106&&(m.x-p.x)*f+(m.z-p.z)*g>1.95}
+ for(let c of cars){let m=c.model;m.show=c.live&&dist(cam,m)<(c.cop?193:106)&&(m.x-p.x)*f+(m.z-p.z)*g>1.95}
  castScene(p,time);engine.draw();
  v.save();v.translate(left+mw,top);v.scale(-1,1);
  v.beginPath();v.rect(0,0,W,H);v.clip();v.globalCompositeOperation='lighter';
@@ -8666,7 +8841,7 @@ function start(){
  if(innerHeight>innerWidth)pause()
 }
 function objective(){
- if(sprint)return 'Follow the white route and cross gates in order. Gates refill NOS only. Finish first or be the last car standing.';
+ if(sprint)return 'Follow the white route and cross gates in order. Checkpoints restore 10 HP and 24% NOS. Finish first or be the last car standing.';
  return (escapeGate?'Follow the orange route to the '+localZone(escapeGate.zone)+' exit.':'Clear '+gateGoal+' gates to open the exit. Target '+(targetMetres[country]/1000)+' km.'+(survival?' Each restores up to 25 HP.':''))+'<br>Ram police head-on or from behind with NOS at 180 km/h or faster for a takedown.'
 }
 
@@ -8733,7 +8908,7 @@ const flightRate=24,tailSeconds=8;
 // flat buffers, retaining the immutable paint damage and crew references.
 const reel={frames:[],events:[],cache:new Map(),bytes:0,every:2,seq:0,back:'caught',auto:false,loop:null,streets:new Map()};
 const sampleFields=[
- ['traffic','x y z vx vz cut a pitch bank air token wreck fire broken brk stun'],
+ ['traffic','x y z vx vz cut jet a pitch bank air token wreck fire broken brk stun'],
  ['sites','x y z vx vz cut a pitch bank air token wreck fire broken brk stun uid src'],
  ['roadblocks','x z a'],['pieces','x z y a b c life'],
  ['smoke','x z y vx vz t life size seed fire dark'],['flames','x y z t seed'],
@@ -8906,11 +9081,11 @@ function resetFeed(){
 }
 function recordFrame(stamp){
  const p=player;
- const vehicle=v=>({rider:v.rider,token:v.token,x:v.x,y:v.y+v.spring,z:v.z,vx:v.vx||0,vz:v.vz||0,cut:v.replayCut||0,a:v.a,pitch:bodyPitch(v),bank:bodyBank(v),air:v.toss?!v.grounded:v===p?v.air:!v.grounded,skin:v.skin,wreck:v.wreck,fire:v.fire,broken:v.broken,brk:v.brk,stun:v.stun});
+ const vehicle=v=>({rider:v.rider,token:v.token,x:v.x,y:v.y+v.spring,z:v.z,vx:v.vx||0,vz:v.vz||0,cut:v.replayCut||0,jet:v===p?boost:!!(v.rival&&v.run?.boosting&&!v.wreck&&!v.run.dnf&&!isFinite(v.run.elapsed)),a:v.a,pitch:bodyPitch(v),bank:bodyBank(v),air:v.toss?!v.grounded:v===p?v.air:!v.grounded,skin:v.skin,wreck:v.wreck,fire:v.fire,broken:v.broken,brk:v.brk,stun:v.stun});
  const frame={t:stamp,people:castTape(),age,hero:vehicle(p),speed:hypot(p.vx,p.vz),hp:p.hp,dust:dustClouds.map(o=>({...o})),traffic:[],sites:[],pieces:[],roadblocks:[],barrels:[],smoke:[],flames:[],sparks:[]};
  for(let i=0;i<cars.length;i++){
   const v=cars[i];
-  if(v.live&&dist(v,p)<138)frame.traffic[i]=vehicle(v)
+  if(v.live&&dist(v,p)<(v.cop?203:138))frame.traffic[i]=vehicle(v)
  }
  for(const w of closeWrecks)if(dist(p,w)<138)frame.sites.push({...vehicle(w),uid:w.uid,src:w.src});
  for(let i=0;i<scrap.length;i++){
@@ -9301,7 +9476,7 @@ function flightDraw(){
  if(mode==='replay')warmReplay(pair.hi);
  const stamp=age;age=lerp(a.age,b.age,u);
  const place=(m,o,c)=>{
-  m.show=true;restoreSkin(m,o.skin);
+  m.show=true;m.beaconOut=!!o.wreck;restoreSkin(m,o.skin);
   placeChassis(m,o.x,o.y,o.z,o.a,o.pitch,o.bank,c,o.air)
  };
  const shot=mode==='caught'?{key:'heli'}:currentShot(f,t);
@@ -9324,10 +9499,10 @@ function flightDraw(){
  for(let i=0;i<cars.length;i++){
   const v=cars[i],m=v.model,o=f.traffic[i];m.show=false;if(!o)continue;
   const s=f===b?o:mixPose(o,b.traffic[i],u,gap);
-  if(i!==shot.i&&dist(s,p)>93&&dist(s,cam)>67)continue;
+  if(i!==shot.i&&dist(s,p)>93&&dist(s,cam)>(v.cop?201:67))continue;
   if(i===shot.i&&shot.token===s.token){m.show=true;continue}
   place(m,s,v.center);
-  bodies.push({...s,id:v.id,cop:v.cop,w:v.w,L:v.L,lights:v.lights,bar:v.bar,model:m,live:true})
+  bodies.push({...s,slot:i,id:v.id,cop:v.cop,w:v.w,L:v.L,lights:v.lights,bar:v.bar,model:m,live:true})
  }
  const oldWrecks=filmWrecks;oldWrecks.length=0;
  for(const w of f.sites){
@@ -9348,8 +9523,15 @@ function flightDraw(){
  castScene(p,t,pair);
  engine.draw();ctx.clearRect(0,0,W,H);
  ctx.save();ctx.globalCompositeOperation='lighter';
+ if(mode==='replay'&&cam.groundLens){
+  if(p.jet)tailRibbons(p,heroCar,t,-1);
+  for(const v of bodies)if(v.jet&&v.model)tailRibbons(v,v.model,t,v.slot)
+ }
  for(const v of bodies)if(cam.groundLens&&v.model)fleetGlow(v);else if(v.cop&&!v.wreck&&v.stun<1.4){
-  const s=floor(age*5)%2?-1:1;
+  const range=dist(v,cam);
+  if(range>37)patrolBeacon(v,range,false,true);
+  if(range>58)continue;
+  const s=(floor(age*5)+v.id)%2?-1:1;
   lampGlow(v.model,"bar"+s,.34*s,v.bar,0,1.57,1.22,s>0?'255,27,29':'40,124,255',.98)
  }
  const offset=max(0,t-f.t);
@@ -9545,7 +9727,7 @@ function finish(){
 function help(){
  const controls='<section><b>DRIVING</b>Auto acceleration. Hold the left or right half of the middle band to steer.<p>Hold the bottom to brake or reverse. Slide sideways to drift on rear-wheel drive. Release to regain grip.</p>Tap the top to toggle NOS. Ram police at 180 km/h on NOS for a takedown. Pause for City Map or Replay. Steer over the dials. Orange triangles mark pursuit breakers.</section>';
  const tactics='<section><b>'+profile.name.toUpperCase()+' / '+profile.level.toUpperCase()+'</b>'+profile.tip+'<p>'+(survival?'Protect your HP. Steer through the gap at roadblocks.':'Watch for police roadblocks.')+'</p>Break a police pin within '+profile.pin+' seconds. Your car rights itself after a rollover.<p><b>REPLAY</b>Use the arrows to jump between gates and crashes. Loop repeats the selected moment. Tap the video to hide the controls.</p></section>';
- const route='<section><b>'+gateGoal+' CHECKPOINTS</b>Follow mint routes for bounty, NOS'+(survival?' and up to 25 HP':'')+'. Clear all '+gateGoal+', then cross the orange exit to win. Your guided route is about '+(targetMetres[country]/1000)+' km.<p><b>RACE BETA</b>Pick a length and 2–8 drivers including you. Follow the white route. Gates refill NOS only. Police chase everyone. Finish first or be the last car standing. Busted or wrecked drivers are out.</p><p><b>KEYBOARD</b>A / D steer &nbsp; &bull; &nbsp; S brake<br>Shift toggles NOS &nbsp; &bull; &nbsp; Space drift<br>C rear view &nbsp; &bull; &nbsp; S replay speed</p></section>';
+ const route='<section><b>'+gateGoal+' CHECKPOINTS</b>Follow mint routes for bounty, NOS'+(survival?' and up to 25 HP':'')+'. Clear all '+gateGoal+', then cross the orange exit to win. Your guided route is about '+(targetMetres[country]/1000)+' km.<p><b>RACE BETA</b>Pick a length and 2–8 drivers including you. Follow the white route. Checkpoints restore 10 HP and 24% NOS. Police chase everyone. Finish first or be the last car standing. Busted or wrecked drivers are out.</p><p><b>KEYBOARD</b>A / D steer &nbsp; &bull; &nbsp; S brake<br>Shift toggles NOS &nbsp; &bull; &nbsp; Space drift<br>C rear view &nbsp; &bull; &nbsp; S replay speed</p></section>';
  panel('help',profile.city+'   /   Driver briefing',modeName(),'<div class="briefing">'+controls+tactics+route+'</div>','Back',backToOptions)
 }
 
