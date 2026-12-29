@@ -513,7 +513,22 @@ body[data-screen=pause] .standings{margin-top:auto;margin-bottom:1.6vh}
  #cameraRow button{font-size:10px}
 }
 #reelTools{align-self:stretch;pointer-events:none;background:transparent}
-#reelTools #loopEvent{order:1;margin-right:auto}
+#reelTools #loopEvent{order:1}
+#replayDeck{top:0;left:0;width:100%;height:100%}
+#framePick{display:grid;grid-template-columns:1.48fr repeat(3,1fr);align-items:stretch;gap:2px;background:var(--bar);font-size:calc(4.65 * var(--ui));font-weight:900}
+#framePick>span{display:flex;align-items:center;padding-left:.72em;gap:.65em}
+#framePick svg{font-size:1.18em}
+#framePick button{min-height:32px;font-size:1em;justify-content:center;padding:0;box-shadow:inset 0 0 0 1px #ffffff22;background:#ffffff09}
+#framePick button:after{display:none}
+#framePick button[aria-pressed=true]{background:linear-gradient(110deg,#ffce54,#f6a628);color:#151009}
+#reelTools #fpsFilm{order:1;margin-right:auto;color:var(--gold);font-variant-numeric:tabular-nums}
+#tools #fpsPause{font-size:clamp(12px,3.45vh,22px);height:max(38px,9.6vh);font-weight:900;padding:0 .74em;color:var(--gold);background:var(--bar);border:1px solid #ffbb33}
+#tools #fpsPause:active,#reelTools #fpsFilm:active{color:#151009;background:var(--gold)}
+#reelTools #eventName{overflow:hidden;text-overflow:ellipsis;max-width:44vw}
+@media(max-width:670px),(max-aspect-ratio:3/2){
+ #reelTools #eventName{min-width:0;max-width:35vw;white-space:normal;line-height:1.1;text-align:center}
+ #tools #fpsPause{padding:0 .45em}
+}
 #reelTools #fullFilm{order:0}
 #reelTools #backEvent,#reelTools #eventName,#reelTools #nextEvent{order:2}
 #reelTools button{pointer-events:auto;border-color:#fff6;text-transform:uppercase}
@@ -573,6 +588,10 @@ body[data-screen=pause] .standings{margin-top:auto;margin-bottom:1.6vh}
    <div class="stack" id="options" hidden>
     <button id="help"><svg><use href="#controller"/></svg>How to play</button>
     <button id="accounting"><svg><use href="#billIcon"/></svg>Bounty rules</button>
+    <div id="framePick" role="group" aria-label="Frame rate limit">
+     <span><svg viewBox="0 0 24 24"><path d="M2 5h20v13H2zM7 21h10M6 14l4-4 3 3 5-5"/></svg>FPS</span>
+     <button id="cap60">60</button><button id="cap45">45</button><button id="cap30">30</button>
+    </div>
     <button id="hints"><svg><use href="#gateIcon"/></svg>Driving tips<strong></strong></button>
    </div>
    <div class="stack"><button id="menuBack"><svg><use href="#returnIcon"/></svg>Back</button></div>
@@ -606,7 +625,7 @@ body[data-screen=pause] .standings{margin-top:auto;margin-bottom:1.6vh}
  </div>
  <div id="runBadge" hidden></div>
 </div>
-<div id="tools"><button id="reviewRun" hidden><svg><use href="#camIcon"/></svg>Replay</button><button id="map" hidden><svg><use href="#mapIcon"/></svg>City map</button><button class="icon" id="sound" aria-label="Toggle sound"><svg><use href="#audio"/></svg></button><button class="icon" id="full" aria-label="Toggle full screen"><svg><use href="#expand"/></svg></button><button class="icon" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="4"/></svg></button></div>
+<div id="tools"><button id="fpsPause" hidden>60 FPS</button><button id="reviewRun" hidden><svg><use href="#camIcon"/></svg>Replay</button><button id="map" hidden><svg><use href="#mapIcon"/></svg>City map</button><button class="icon" id="sound" aria-label="Toggle sound"><svg><use href="#audio"/></svg></button><button class="icon" id="full" aria-label="Toggle full screen"><svg><use href="#expand"/></svg></button><button class="icon" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="4"/></svg></button></div>
  <section id="cityOverlay" role="dialog" aria-modal="true" aria-label="City map" hidden>
   <canvas id="citySurface" width="1" height="1"></canvas>
   <button id="pickStart" class="layer" aria-label="Select a starting road" hidden></button>
@@ -620,7 +639,7 @@ body[data-screen=pause] .standings{margin-top:auto;margin-bottom:1.6vh}
      <button id="saveRace">Export route</button>
     </div>
     <div id="courseRight">
-     <span>Race &nbsp;/&nbsp; Beta</span><strong id="courseKm"></strong><b id="courseCount"></b>
+     <span>Survival race</span><strong id="courseKm"></strong><b id="courseCount"></b>
      <div class="fromTo"><span>Start</span><b id="courseStart"></b><span>Finish</span><b id="courseEnd"></b></div>
      <span>Racers</span><div id="fieldSize" role="group" aria-label="Total racers including you"><button>2</button><button>4</button><button>6</button><button>8</button></div>
      <b id="opponents"></b><button id="launchSprint"><svg><use href="#flagIcon"/></svg>Start race</button>
@@ -676,6 +695,7 @@ body[data-screen=pause] .standings{margin-top:auto;margin-bottom:1.6vh}
   <b id="eventName"></b>
   <button id="nextEvent" aria-label="Next event"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
   <button id="loopEvent" aria-pressed="false"><svg><use href="#redo"/></svg>Loop</button>
+  <button id="fpsFilm">60 FPS</button>
  </div>
   <div id="cameraRow">
    <button id="playFilm" title="Pause or play" aria-label="Pause replay"><svg viewBox="0 0 24 24"><path id="playGlyph" fill="currentColor" stroke="none" d="M5 3h5v18H5zm9 0h5v18h-5z"/></svg></button>
@@ -3523,9 +3543,9 @@ function castScene(p,stamp,sample=null){
  let people=0,seated=0,rich=0,drawn=0;
  for(const body of bodies){
   const d=closeToView(body,mirror?41:83);if(d===Infinity)continue;
-  const next=f&&f!==sample.y&&sample.y.people.find(o=>o.id===body.id);
+  const next=f&&f!==sample.y&&replayIndex(sample.y,'people','id').get(body.id);
   const q=f?replayJoints(body,next,sample.u):body.q;
-  const detail=!mirror&&d<30&&room()>3650;
+  const detail=!mirror&&d<(f?30*quality:30)&&room()>3650;
   hDraw(q,body.dye,next?lerp(body.size,next.size,sample.u):body.size,detail,true);drawn++
  }
  const looseCost=M.used;
@@ -5910,6 +5930,7 @@ function rearDriveStep(p,dt,requested,slide){
  return {drive:rearPull*dt,turn,side,scrub,load}
 }
 
+const raceCruise=59,raceBoost=77;
 function playerInput(dt){
  const p=player,brake=held('brake'),drift=held('drift'),steer=+held('left')-held('right');
  if(steer||brake||held('nitro')||drift)moved=true;
@@ -5938,7 +5959,7 @@ function playerInput(dt){
  else vel=approach(p.v,-13,dt*12)
  }else if(thrust){
  p.reverseWait=.13;const accel=vel<0?18:boost?21.5+.25*pull:pull;
- const next=approach(vel,boost?77:59,dt*(vel>59&&!boost?10:accel));
+ const next=approach(vel,boost?raceBoost:raceCruise,dt*(vel>raceCruise&&!boost?10:accel));
  if(p.rearDrive){
   axle=rearDriveStep(p,dt,max(0,next-vel)/max(dt,.000001),mixSlide);
   vel+=min(0,next-vel)+axle.drive-dt*axle.scrub;
@@ -6980,7 +7001,7 @@ function damageFX(mist=plumes,bursts=blasts,bodies=closeWrecks.length?cars.conca
    plumeBlob(p[0],p[1],r,t.seed+elapsed*3,elapsed<.147?'#ffdf47':'#fb681a',a*1.17,1.44)
   }else{
    plumeBlob(p[0],p[1],r,t.seed+elapsed,t.dark?'#232638':'#dbdfe7',a*.68,1.14);
-   plumeBlob(p[0]-r*.1,p[1]-r*.28,r*.79,t.seed,t.dark?'#545360':'#eceff3',a*.47)
+   if(mode!=='replay'||quality>.82||p[3]<24)plumeBlob(p[0]-r*.1,p[1]-r*.28,r*.79,t.seed,t.dark?'#545360':'#eceff3',a*.47)
   }
  }
  for(let v of bodies){
@@ -6988,7 +7009,7 @@ function damageFX(mist=plumes,bursts=blasts,bodies=closeWrecks.length?cars.conca
   let p=project(v.x,v.y+.86,v.z);if(!p||p[3]<2.42||p[3]>107)continue;
   let inten=clamp(v.fire)*clamp((p[3]-2.42)*.3),r=p[2];
   k.globalCompositeOperation='lighter';glow(p[0],p[1],r*2.72,r*1.7,'255,68,6',.57*inten);
-  for(let i=-2;i<=2;i++){
+  for(let i=-2;i<=2;i+=mode==='replay'&&quality<.8&&p[3]>26?2:1){
    let u=.46+.21*sin(23*age+i*4.5+v.id*7);
    glow(p[0]+i*r*.287,p[1]-r*u*.52,r*.51,r*u*1.65,'255,128,17',inten)
   }
@@ -7372,11 +7393,9 @@ let raceOpen=false,courseKm=4,courseRev=0,racePlan=null;
 // Sprint events reuse the road planner and ordinary vehicle physics. Only the
 // selected rivals enter the live vehicle and replay arrays, behind the fleet.
 let sprint=null,fieldSize=4;
-// Police are assigned to a driver, not a place in the leaderboard. Keep a
-// patrol on a close pursuit while deploying reinforcements to uncovered cars.
-function inRace(r){
- return !!r&&!r.dnf&&!isFinite(r.elapsed)&&r.v.live&&!r.v.wreck&&!!r.v.rider
-}
+// Each unit follows its assigned driver through bends, even off camera.
+function competing(r){return !!r&&!r.dnf&&!isFinite(r.elapsed)}
+function inRace(r){return competing(r)&&r.v.live&&!r.v.wreck&&!!r.v.rider}
 function assignUnit(c,r,side=0){
  if(c.marked!==r){
   c.marked=r;c.strike=null;c.attack=0;c.target=null;c.rolling=false;c.tick=0;
@@ -7389,13 +7408,10 @@ function spreadPatrols(){
  if(!roster.length)return;
  for(const r of roster)r.units=0;
  const pairs=[];
- for(const c of liveForce){
-  for(const r of roster){
-   const d=dist(c,r.v),same=c.marked===r;
-   // Avoid breaking up a pin, and favour continuity over small changes in range.
-   const cost=d-(same?(r.pin>0&&d<9?180:c.strike?90:24):0);
-   pairs.push({c,r,cost})
-  }
+ for(const c of liveForce)for(const r of roster){
+  const d=dist(c,r.v),same=c.marked===r;
+  const cost=d-(same?(r.pin>0&&d<9?180:c.strike?90:24):0);
+  pairs.push({c,r,cost})
  }
  pairs.sort((a,b)=>a.cost-b.cost);
  const free=new Set(liveForce);
@@ -7417,8 +7433,6 @@ function raceBackup(){
  if(!free||free.live)return false;
  const list=sprint.order.filter(inRace).sort((a,b)=>a.units-b.units||a.rank-b.rank);
  for(const r of list){
-  // Spawn moving with the field and out of its way. Follow the route round
-  // corners instead of placing reinforcements on the wrong side of a building.
   for(const gap of [72,94,120,145,165,51]){
    const d=r.along-gap;
    const q=d<0?station(d-r.along):roadPoint(d);
@@ -7460,8 +7474,8 @@ function racePatrol(){
  if(time>=s.assignAt||liveForce.some(c=>!inRace(c.marked))){
   spreadPatrols();s.assignAt=time+.29
  }
- // Preserve the initial pursuit budget as the field shrinks, so eliminated
- // drivers' units peel off and join a surviving driver's chase.
+ // Preserve the initial budget as the field shrinks. Remaining patrols
+ // converge on the survivors after a bust or a wreck.
  const target=min(14,max(s.runners.length,min(profile.limit,profile.units+heat))+floor((s.runners.length-1)*.4));
  if(time>=backupAt&&liveForce.length<target){
   const uncovered=s.runners.some(r=>inRace(r)&&!r.units);
@@ -7492,8 +7506,6 @@ function raceCop(c,dt){
   const pv=max(0,p.v),vmax=min(c.spec.top,69+heat*2),lane=c.wing||1;
   let want=min(vmax,pv+clamp(d*.45,7,25)),point=null;
   if(tail< -3.8&&d<36&&cos(c.a-p.a)>.52){
-   // A patrol that overshoots rolls in the same direction and lets the
-   // suspect catch up, instead of turning around for a head-on ram.
    const ahead=clamp(pv*.55+8,10,36);
    point={x:p.x+p.fx*(ahead-tail)+p.rx*lane*3.2,z:p.z+p.fz*(ahead-tail)+p.rz*lane*3.2};
    want=max(0,pv*.73+tail*.41)
@@ -7516,19 +7528,15 @@ function raceCop(c,dt){
     if(here>r.along+6)want=min(want,pv*.76)
    }
   }
-  if(!point){
-   point=c.los&&tail>1?p:routeTo(c,p);want=min(want,51)
-  }
+  if(!point){point=c.los&&tail>1?p:routeTo(c,p);want=min(want,51)}
   c.chaseAim={x:point.x,z:point.z,want}
  }
  const a=c.chaseAim;c.brk=c.v>a.want+2;
  driveToward(c,a.x,a.z,a.want,dt)
 }
-function sprintHP(r){
- return Math.ceil(r.i?100*clamp(1-r.v.damage):r.v.hp)
-}
+function sprintHP(r){return Math.ceil(r.i?100*clamp(1-r.v.damage):r.v.hp)}
 function eliminate(r,reason){
- if(!inRaceResult(r))return;
+ if(!competing(r))return;
  r.reason=reason;r.dnf=true;r.outAt=time;r.boosting=false;
  sprint.assignAt=0;
  if(r.i){
@@ -7536,10 +7544,9 @@ function eliminate(r,reason){
   sprint.notice=r.name+'   /   '+reason+'   •   DNF';sprint.noticeUntil=time+1.8
  }
 }
-function inRaceResult(r){return !r.dnf&&!isFinite(r.elapsed)}
 function checkField(dt){
  for(const r of sprint.runners){
-  if(!inRaceResult(r))continue;
+  if(!competing(r))continue;
   const v=r.v;
   if(!v.live||v.wreck||!v.rider||sprintHP(r)<=0){eliminate(r,'WRECKED');continue}
   const slow=(!v.toss||v.grounded)&&hypot(v.vx,v.vz)<5.18;
@@ -7554,8 +7561,7 @@ function parkedRacer(v,dt){
  updateVelocity(v,approach(v.v,0,26*dt),approach(v.lateral,0,20*dt))
 }
 const rivalLime='#D6F22C';
-// Work in distance along the actual course. Road IDs can repeat and legs
-// can run in either direction, so world-space proximity is not a turn cue.
+// Read each junction in its direction of travel. Legs may run in reverse.
 function planDirections(){
  const {plan,path,ds}=sprint,turns=[];
  function cue(d,bend,branch){
@@ -7575,7 +7581,6 @@ function planDirections(){
   const bend=wrap(front.a-back.a),branch=node.links.length>2;
   if(branch||abs(bend)>.42)cue(leg.at,bend,branch)
  }
- // Independently warn of substantial bends within a single road segment.
  const bends=[];
  for(let i=9;i<path.length-9;i+=2){
   const a=path[i-9],b=path[i+9],d=i*ds;
@@ -7618,20 +7623,17 @@ function racePath(overview,q){
  }
  k.restore()
 }
-function roadsideArrows(hint,w,h){
- if(!hint?.close||!hint.side||hint.metres<5||showMirror)return;
- const t=hint,k=ctx;
- // Put chevrons on the far side of a junction or outside of a bend.
+function roadsideArrows(t,w,h){
+ if(!t?.close||!t.side||t.metres<5||showMirror)return;
+ const k=ctx;
  for(const n of [-1,0,1]){
-  const off=t.branch?n*4.4:-t.side*(t.w+.85);
-  const depth=t.branch?0:n*4.4;
+  const off=t.branch?n*4.4:-t.side*(t.w+.85),depth=t.branch?0:n*4.4;
   const x=t.x-t.tz*off+t.tx*depth,z=t.z+t.tx*off+t.tz*depth;
   const a=project(x,2.55,z);
   if(!a||a[3]<11)continue;
   const X=a[0]/scale,Y=a[1]/scale,size=clamp(1.83*a[2]/scale,8,24);
   if(X<8||X>w-8||Y<h*.265||Y>h*.55)continue;
-  k.save();k.translate(X,Y);k.scale(t.side*size,size);
-  k.lineJoin='bevel';
+  k.save();k.translate(X,Y);k.scale(t.side*size,size);k.lineJoin='bevel';
   k.shadowColor='#000';k.shadowBlur=3;
   k.beginPath();k.moveTo(-.89,-1);k.lineTo(.04,-1);k.lineTo(.89,0);k.lineTo(.04,1);k.lineTo(-.89,1);k.lineTo(-.08,0);k.closePath();
   k.lineWidth=.21;k.strokeStyle='#101317';k.stroke();k.fillStyle='#fff';k.fill();k.restore()
@@ -7651,8 +7653,7 @@ function navStrip(w,h){
    angled?[[-10,10],[-10,1],[0,-9],[-4,-13],[11,-13],[11,2],[7,-2],[-4,6],[-4,10]]:
    [[-12,11],[-12,-7],[2,-7],[2,-13],[14,-4],[2,6],[2,-1],[-6,-1],[-6,11]];
   poly(pts,color);k.restore();
-  dashText(t.label,-60,1,16,color,'left',92);
-  rect(39,-11,1,22,t.close?'#0a0a0a55':'#ffffff55');
+  dashText(t.label,-60,1,16,color,'left',92);rect(39,-11,1,22,t.close?'#0a0a0a55':'#ffffff55');
   dashText(t.metres<=9?'NOW':t.metres+' M',68,1,15,color,'center',51)
  }else dashText(t.label==='REJOIN'?'REJOIN THE ROUTE':t.label,0,1,16,'#ffcf52');
  k.restore()
@@ -7664,13 +7665,21 @@ function eliminationToast(w,h){
  dashText(sprint.notice,x,y+1,14,'#ffdfbe','center',193)
 }
 const entrants=[
- ['KITE',0x00dff6,.97],['ROOK',0xff4020,.945],['VEX',0xca60ff,1.01],
- ['APEX',0x93eb21,.98],['JET',0xff9120,.955],['ECHO',0xf12983,.99],['ONYX',0xabbcff,.96]
+ ['KITE',0x00dff6],['ROOK',0xff4020],['VEX',0xca60ff],['APEX',0x93eb21],
+ ['JET',0xff9120],['ECHO',0xf12983],['ONYX',0xabbcff]
 ],spares=[];
+// Same chassis, pace and decision clock for everyone. Preferences break
+// close line-choice ties, never change a driver's ability or damage rules.
+const racingStyles=['apex','pressure','straight','space'];
+function raceShuffle(items){
+ const a=items.slice();
+ for(let i=a.length-1;i>0;i--){const j=floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ return a
+}
 function buildRivals(){
- for(const [i,[name,paint,pace]] of entrants.entries()){
+ for(const [i,[name,paint]] of entrants.entries()){
   const v=fleetCar('sport',paint,120+i);v.model.show=false;
-  Object.assign(v,{rival:true,name,ink:rivalLime,pace});spares.push(v)
+  Object.assign(v,{rival:true,name,ink:rivalLime});spares.push(v)
  }
 }
 function chooseField(n){
@@ -7683,10 +7692,11 @@ function chooseField(n){
 function launchSprint(){
  if(!raceOpen||!racePlan||mode!=='map'||sprint||mapReturn!=='home')return;
  showCourse(false);closeMap();
- const rivals=spares.slice(0,fieldSize-1);
+ const rivals=raceShuffle(spares).slice(0,fieldSize-1);
+ const styles=raceShuffle(racingStyles);
+ rivals.forEach((v,i)=>v.style=styles[i%styles.length]);
  sprint={plan:racePlan,rivals,previous:survival,count:3,order:[],runners:[]};
  cars.push(...rivals);survival=true;gateGoal=racePlan.marks.length;
-
  makeRacingLine();planDirections();start()
 }
 function leaveSprint(){
@@ -7713,7 +7723,8 @@ function makeRacingLine(){
   p.tx=(b.x-a.x)*m;p.tz=(b.z-a.z)*m;
   const bend=abs(wrap(heading(p.x-a.x,p.z-a.z)-heading(b.x-p.x,b.z-p.z)));
   p.turn=i&&i<n?bend:0;
-  p.limit=min(67,sqrt(285/max(.03,p.turn)),i===n?67:sqrt(path[i+1].limit**2+34*ds))
+  p.curve=i&&i<n?wrap(heading(b.x-p.x,b.z-p.z)-heading(p.x-a.x,p.z-a.z)):0;
+  p.limit=min(raceBoost,sqrt(307/max(.03,p.turn)),i===n?raceBoost:sqrt(path[i+1].limit**2+36*ds))
  }
  Object.assign(sprint,{path,ds})
 }
@@ -7721,7 +7732,7 @@ function roadPoint(d,side=0){
  const {ds,path,plan}=sprint,i=clamp(floor(d/ds),0,path.length-2);
  const p=path[i],q=path[i+1],u=clamp(d/ds-i),tx=lerp(p.tx,q.tx,u),tz=lerp(p.tz,q.tz,u);
  const extra=d-clamp(d,0,plan.length);
- return {x:lerp(p.x,q.x,u)-tz*side+tx*extra,z:lerp(p.z,q.z,u)+tx*side+tz*extra,tx,tz,a:heading(tx,tz),w:p.w,limit:lerp(p.limit,q.limit,u)}
+ return {x:lerp(p.x,q.x,u)-tz*side+tx*extra,z:lerp(p.z,q.z,u)+tx*side+tz*extra,tx,tz,a:heading(tx,tz),w:p.w,curve:lerp(p.curve,q.curve,u),limit:lerp(p.limit,q.limit,u)}
 }
 function gridRace(){
  const s=sprint;
@@ -7736,7 +7747,7 @@ function gridRace(){
    Object.assign(v,{brk:false,far:false,safe:p,block:false,los:false})
   }
   const r={i,v,name:i?v.name:'YOU',ink:i?v.ink:'#ffbf28',gates:0,along:d,peak:d,
-   charge:.81,boosting:false,last:0,home:lane,lane,target:lane,sense:0,cap:60,x:v.x,z:v.z,
+   charge:1,boosting:false,last:0,home:lane,lane,target:lane,sense:0,cap:raceBoost,x:v.x,z:v.z,
    elapsed:Infinity,dnf:false,reason:"",pin:0,shoveAt:0,quarterAt:0,units:0,relocations:0};
   s.runners.push(r);v.run=r
  }
@@ -7814,32 +7825,54 @@ function finishSprint(){
  sprint.done=true;timeline('won',false);
  showResult('won','Finish',feed.summary)
 }
-// AI drivers choose a pass from available strips of tarmac. The scan is
-// staggered across the grid. Contact with traffic never turns into a brake test.
+// Read traffic along the route. A car on a different leg at an intersection
+// should not cause braking sixty metres before the bend.
 function passLane(v,p){
  const r=v.run,side=(v.z-p.z)*p.tx-(v.x-p.x)*p.tz;
- const boundary=min(5.65,p.w-1.65),candidates=[r.home,-r.home,boundary,-boundary,0];
- let best=Infinity,choice=r.target,cap=69;
+ const velocity=max(v.v,0),reach=clamp(velocity*1.17+10,27,91);
+ const ahead=roadPoint(r.along+clamp(velocity*.36,8,21));
+ const boundary=min(5.65,p.w-1.72,ahead.w-1.72);
+ const inside=clamp(-ahead.curve*8,-1,1);
+ const apex=inside*min(boundary,v.style==='apex'?2.32:1.95);
+ const preferred=lerp(r.home,apex,clamp(abs(inside)*1.2));
+ const candidates=[r.home,-r.home,boundary,-boundary,0,preferred];
+ let best=Infinity,choice=r.target,cap=raceBoost;
  const obstacles=[];
- for(const o of [player,...cars,...closeWrecks]){
-  if(o===v||!o.live||abs(o.x-v.x)>49||abs(o.z-v.z)>49)continue;
-  const dx=o.x-p.x,dz=o.z-p.z,d=dx*p.tx+dz*p.tz;
-  if(d< -6||d>max(22,v.v*.9))continue;
-  const h=dz*p.tx-dx*p.tz,speed=o.vx*p.tx+o.vz*p.tz;
-  if(abs(h)>p.w+1||d>9&&speed>v.v+3)continue;
-  obstacles.push({d,h,speed,weak:civilShield(v,o),width:1.42+interval(o,-p.tz,p.tx)})
+ function scan(o){
+  if(o===v||!o.live||abs(o.x-v.x)>reach||abs(o.z-v.z)>reach)return;
+  const dx=o.x-p.x,dz=o.z-p.z,near=dx*p.tx+dz*p.tz;
+  if(near< -7||near>reach)return;
+  const same=o.run&&!o.run.dnf&&abs(o.run.along-r.along-near)<14;
+  const ref=roadPoint(r.along+(same?o.run.along-r.along:near));
+  const x=o.x-ref.x,z=o.z-ref.z;
+  const h=z*ref.tx-x*ref.tz,d=near+x*ref.tx+z*ref.tz+(same?o.run.along-r.along-near:0);
+  const speed=o.vx*ref.tx+o.vz*ref.tz;
+  if(d< -6||d>reach||abs(h)>ref.w+1||d>9&&speed>velocity+3)return;
+  const weak=civilShield(v,o),cross=o.vz*ref.tx-o.vx*ref.tz;
+  const width=1.28+interval(o,-ref.tz,ref.tx);
+  const projected=h+clamp(cross*clamp(d/max(10,velocity-speed),0,.55),-1.5,1.5);
+  obstacles.push({d,h,speed,weak,width,projected,police:o.cop,block:o.block||o.wreck})
  }
+ scan(player);for(const o of cars)scan(o);for(const o of closeWrecks)scan(o);
  for(const lane of candidates){
-  let cost=abs(lane-r.home)*.54+abs(lane-side)*.51+abs(lane-r.target)*.73,limit=69;
+  let cost=abs(lane-preferred)*.6+abs(lane-side)*.43+abs(lane-r.target)*.55,limit=raceBoost;
+  if(v.style==='straight'&&p.limit>60)cost+=.18*abs(side-lane);
   for(const o of obstacles){
-   if(o.d<6&&abs(o.h-side)>2.1&&(lane-o.h)*(side-o.h)<0)cost+=92;
-   if(abs(lane-o.h)>o.width+.1)continue;
-   cost+=(o.weak?10:47)*clamp(1.2-o.d/44,.19,1);
-   if(!o.weak&&o.d>0)limit=min(limit,max(6,o.speed+(o.d-7)*1.55))
+   if(o.d<5.5&&abs(o.h-side)>1.9&&(lane-o.h)*(side-o.h)<0)cost+=94;
+   const gap=abs(lane-o.projected)-o.width;
+   if(v.style==='space'&&o.police&&gap<1.25)cost+=1.7;
+   if(gap>.12)continue;
+   // Pass a rival or a roadblock decisively. A civilian never caps speed.
+   const risk=o.weak?3.8:o.block?87:46;
+   cost+=risk*clamp(1.12-o.d/reach,.18,1);
+   if(o.weak||o.d<.25)continue;
+   const follow=v.style==='pressure'?5.4:6;
+   const room=max(0,o.d-follow);
+   limit=min(limit,max(7,o.speed+room*1.62,sqrt(max(0,o.speed)**2+36*room)))
   }
   if(cost<best){best=cost;choice=lane;cap=limit}
  }
- r.target=choice;r.cap=cap;r.sense=time+.106+r.i*.004
+ r.target=choice;r.cap=cap;r.sense=time+.088
 }
 function recoverRival(v){
  const r=v.run;
@@ -7850,7 +7883,7 @@ function recoverRival(v){
   Object.assign(v,{x:p.x,z:p.z,a:p.a,spin:0,stun:0,shunt:0,yaw:0,y:0,safe:p});
   chassisAxes(v);updateVelocity(v,6,0);localMotion(v);
   Object.assign(r,{x:p.x,z:p.z,last:time,peak:d,along:d,target:h,lane:h,sense:0});
-  r.relocations++;return
+  v.replayCut=(v.replayCut||0)+1;r.relocations++;return
  }
  r.last+=.55
 }
@@ -7865,22 +7898,31 @@ function driveRival(v,dt){
  if(!r.pin&&time-r.last>3.8&&v.grounded&&!v.wreck)recoverRival(v);
  const p=roadPoint(r.along);
  if(time>=r.sense)passLane(v,p);
- const turn=clamp((p.limit-12)/19,.28,1);
- r.lane=approach(r.lane,r.target*turn,dt*5.9);
- const ahead=roadPoint(r.along+clamp(5.2+v.v*.32,6,23),r.lane);
- let err=wrap(heading(ahead.x-v.x,ahead.z-v.z)-v.a);
- const chasing=player.run.along>r.along-7||r.rank>1&&r.along+85>sprint.order[0].along;
- r.boosting=chasing&&r.charge>(r.boosting?0:.53)&&abs(err)<.17&&p.limit>54&&r.cap>47&&v.stun<=0&&v.v>15;
+ const turn=clamp((p.limit-11)/22,.26,1);
+ r.lane=approach(r.lane,r.target*turn,dt*7.2);
+ const ahead=roadPoint(r.along+clamp(5+max(v.v,0)*.30,6,26),r.lane);
+ const err=wrap(heading(ahead.x-v.x,ahead.z-v.z)-v.a);
+ // Look through the exit. NOS is available on launch, on a pass or
+ // while defending the lead, with the same refill and drain for all.
+ const control=v.stun<=0;
+ const speed=v.v,free=min(r.cap,p.limit);
+ const ready=control&&v.grounded!==false&&speed>-.4&&abs(err)<(r.boosting?.265:.21);
+ const runway=ahead.limit>min(61,max(30,speed+6))&&free>speed+3;
+ const hold=r.boosting&&free>max(29,speed-.5)&&ahead.limit>min(56,max(23,speed-4));
+ r.boosting=ready&&r.charge>(r.boosting?.002:.14)&&(runway||hold);
  r.charge=clamp(r.charge+dt*(r.boosting?-.285:.034));
- const goal=min(r.cap,r.boosting?67:55,p.limit*v.pace)*clamp(1.08-abs(err)*.57,.19,1)*(1-v.damage*.14);
- const control=v.stun<=0,grip=clamp(1-v.shunt*.72,.22,1),rate=clamp(2.28-max(0,v.v)*.021,1.08,2.2);
- v.yaw=lerp(v.yaw,control?clamp(err*5.4,-rate,rate):0,1-Math.exp(-dt*12));
+ const safe=free*clamp(1.11-abs(err)*.61,.2,1);
+ const goal=min(r.boosting?raceBoost:raceCruise,safe);
+ const grip=clamp(1-v.shunt*.72,.22,1),rate=clamp(2.28-max(0,v.v)*.021,1.08,2.2);
+ v.yaw=lerp(v.yaw,control?clamp(err*5.65,-rate,rate):0,1-Math.exp(-dt*13));
  v.a+=(v.yaw*grip+v.spin)*dt;chassisAxes(v);
- let speed=v.vx*v.fx+v.vz*v.fz,lat=v.vx*v.rx+v.vz*v.rz;
- v.brk=control&&speed>goal+1.8;
- const accel=r.boosting?21.6:(8.2-3.6*smooth(speed,13,51))*v.pace;
- speed=approach(speed,control?goal:0,dt*(control?speed>goal?23:accel:5.8));
- updateVelocity(v,speed,lat*Math.exp(-dt*(control?15:4)*grip))
+ let forward=v.vx*v.fx+v.vz*v.fz,lat=v.vx*v.rx+v.vz*v.rz;
+ v.brk=control&&forward>safe+1.8;
+ const pull=8.2-3.6*smooth(forward,13,51);
+ const accel=r.boosting?21.5+.25*pull:pull;
+ const decel=forward>safe?23:10;
+ forward=approach(forward,control?goal:0,dt*(control?forward>goal?decel:accel:5.8));
+ updateVelocity(v,forward,lat*Math.exp(-dt*(control?15:4)*grip))
 }
 function nearRaceCar(c){
  if(!sprint)return false;
@@ -7938,11 +7980,11 @@ function raceBoard(k){
  for(const [i,r] of rows.entries()){
   const y=35+i*22,c=r===me?'#100f0a':chalk;
   rect(0,y,203,21,r===me?amber:'#0b0b0bc4');rect(0,y,5,21,r.ink);
-  dashText(r.rank,16,y+11,15,c);dashText(r.name,33,y+11,15,c,'left');
+  dashText(r.rank,16,y+11,15,c);dashText(r.name,33,y+11,14,c,'left',48);
   const gap=Math.round(r.along-me.along);
   const out=r.dnf,done=isFinite(r.elapsed),hp=sprintHP(r);
-  if(!out&&!done&&r!==me)dashText((gap>0?'+':'')+gap+' M',126,y+11,11,'#e3e4e6','right',46);
-  dashText(out?r.reason:done?'FIN':r.pin>.02?'PIN '+Math.ceil(100*r.pin)+'%':hp+' HP',195,y+11,13,out||r.pin>.02||hp<=25&&r!==me?'#ff926b':c,'right',r===me||out?82:61)
+  if(!out&&!done&&r!==me)dashText((gap>0?'+':'')+gap+' M',130,y+11,11,'#e3e4e6','right',44);
+  dashText(out?r.reason:done?'FIN':r.pin>.02?'PIN '+Math.ceil(100*r.pin)+'%':hp+' HP',195,y+11,13,out||r.pin>.02||hp<=25&&r!==me?'#ff926b':c,'right',r===me||out?82:60)
  }
  if(caught>.01)rect(0,35+rows.length*22,203*caught,5,'#ff553a')
 }
@@ -7966,7 +8008,7 @@ function raceCues(w,h){
    const q=project(p.x-p.tz*f+p.tx*z,.18,p.z+p.tx*f+p.tz*z);
    if(q)pts.push([q[0]/u,q[1]/u])
   }
-  if(pts.length===6)poly(pts,'#fffffff2','#0b0e12ce')
+  if(pts.length===6)poly(pts,'#fffffff2','#0b0e1270')
  }
  roadsideArrows(turn,w,h);
  const used=[];
@@ -8557,6 +8599,29 @@ function refreshSound(){
  $('volume').querySelector('span').textContent=muted?'Sound off':'Sound on';
  $('expandHome').hidden=!document.fullscreenEnabled&&!document.documentElement.webkitRequestFullscreen
 }
+// The same cap applies to driving and playback. Tape speed is independent.
+const frameCaps=[60,45,30],cadence={cap:60,mode:'',deadline:0,window:0,painted:0,good:0};
+function setFrameCap(choice,save=true){
+ const hz=frameCaps.includes(choice)?choice:60;
+ cadence.cap=hz;cadence.mode='';
+ for(const fps of frameCaps){
+  const key=$('cap'+fps);key.setAttribute('aria-label',fps+' FPS');
+  key.setAttribute('aria-pressed',String(hz===fps))
+ }
+ for(const name of ['fpsPause','fpsFilm']){
+  const key=$(name),next=frameCaps[(frameCaps.indexOf(hz)+1)%3];
+  key.textContent=hz+' FPS';key.setAttribute('aria-label',hz+' FPS limit. Tap for '+next+' FPS');
+  key.title='Limit frame rate to '+next+' FPS'
+ }
+ if(save){
+  refresh=true;
+  try{localStorage.setItem('hs-frame-cap',String(hz))}catch{}
+ }
+}
+for(const fps of frameCaps)$('cap'+fps).onclick=()=>setFrameCap(fps);
+$('fpsPause').onclick=$('fpsFilm').onclick=()=>setFrameCap(frameCaps[(frameCaps.indexOf(cadence.cap)+1)%3]);
+let savedCap=60;try{savedCap=Number(localStorage.getItem('hs-frame-cap'))}catch{}
+setFrameCap(savedCap,false);
 let tips=true;try{tips=localStorage.getItem('hs-hints')!=='off'}catch{}
 function hintState(){
  $('hints').querySelector('strong').textContent=tips?'On':'Off';
@@ -8579,6 +8644,7 @@ function setMode(value){
  $('skipFilm').hidden=$('replayDeck').hidden=value!=='replay';
  if(value!=='replay'){film.drag=null;cam.rollAngle=0;cam.groundLens=false}
  $('replayAgain').hidden=!['caught','won'].includes(value)||!feed.summary;
+ $('fpsPause').hidden=value!=='pause';
  $('reviewRun').hidden=value!=='pause'||time<.01;
  $('editBack').hidden=!inStudio||value!=='play';
  mode=value;release();
@@ -8667,8 +8733,8 @@ const flightRate=24,tailSeconds=8;
 // flat buffers, retaining the immutable paint damage and crew references.
 const reel={frames:[],events:[],cache:new Map(),bytes:0,every:2,seq:0,back:'caught',auto:false,loop:null,streets:new Map()};
 const sampleFields=[
- ['traffic','x y z a pitch bank air token wreck fire broken brk stun'],
- ['sites','x y z a pitch bank air token wreck fire broken brk stun uid src'],
+ ['traffic','x y z vx vz cut a pitch bank air token wreck fire broken brk stun'],
+ ['sites','x y z vx vz cut a pitch bank air token wreck fire broken brk stun uid src'],
  ['roadblocks','x z a'],['pieces','x z y a b c life'],
  ['smoke','x z y vx vz t life size seed fire dark'],['flames','x y z t seed'],
  ['dust','x z y vx vz vy t life seed size brake'],['sparks','0 1 2 3 4 5 6']
@@ -8702,7 +8768,7 @@ function readFrame(f){
    items[id]=o
   }
  }
- if(reel.cache.size>=14)reel.cache.delete(reel.cache.keys().next().value);
+ if(reel.cache.size>=22)reel.cache.delete(reel.cache.keys().next().value);
  reel.cache.set(f,frame);return frame
 }
 function archiveOlder(f){
@@ -8723,6 +8789,7 @@ function markAction(label,priority=1){
  }else a.push(m)
 }
 function resetReel(){
+ filmWrecks.length=filmBodies.length=0;
  reel.events.length=reel.frames.length=0;reel.cache.clear();reel.streets.clear();
  reel.every=2;reel.seq=reel.bytes=0;reel.loop=null;reel.auto=false;reel.back='caught';
  feed.position=feed.first=feed.loss=feed.end=0
@@ -8839,7 +8906,7 @@ function resetFeed(){
 }
 function recordFrame(stamp){
  const p=player;
- const vehicle=v=>({rider:v.rider,token:v.token,x:v.x,y:v.y+v.spring,z:v.z,a:v.a,pitch:bodyPitch(v),bank:bodyBank(v),air:v.toss?!v.grounded:v===p?v.air:!v.grounded,skin:v.skin,wreck:v.wreck,fire:v.fire,broken:v.broken,brk:v.brk,stun:v.stun});
+ const vehicle=v=>({rider:v.rider,token:v.token,x:v.x,y:v.y+v.spring,z:v.z,vx:v.vx||0,vz:v.vz||0,cut:v.replayCut||0,a:v.a,pitch:bodyPitch(v),bank:bodyBank(v),air:v.toss?!v.grounded:v===p?v.air:!v.grounded,skin:v.skin,wreck:v.wreck,fire:v.fire,broken:v.broken,brk:v.brk,stun:v.stun});
  const frame={t:stamp,people:castTape(),age,hero:vehicle(p),speed:hypot(p.vx,p.vz),hp:p.hp,dust:dustClouds.map(o=>({...o})),traffic:[],sites:[],pieces:[],roadblocks:[],barrels:[],smoke:[],flames:[],sparks:[]};
  for(let i=0;i<cars.length;i++){
   const v=cars[i];
@@ -8866,9 +8933,11 @@ function trackFrame(force=false){
 }
 function restoreSkin(m,skin){
  if(m.applied===skin)return;
- if(m.clean){m.data.set(m.clean);m.dirty=true}
- const chain=[];
- for(let t=skin;t;t=t.last)chain.push(t);
+ // A new dent can extend the displayed mesh in place. Rebuild from clean
+ // paint when seeking backwards or switching to a different crash history.
+ const chain=[];let cursor=skin;
+ while(cursor&&cursor!==m.applied){chain.push(cursor);cursor=cursor.last}
+ if((!cursor||cursor!==m.applied)&&m.clean){m.data.set(m.clean);m.dirty=true}
  while(chain.length){
   const t=chain.pop();
   reshape({model:m,lostParts:t.parts,fx:t.fx,fz:t.fz,rx:-t.fz,rz:t.fx,length:t.length},t.x,t.z,t.cost,t.dead,true)
@@ -8935,20 +9004,66 @@ function sampleTape(t){
  let lo=0,hi=a.length-1;
  while(lo+1<hi){const m=(lo+hi)>>1;if(a[m].t<=t)lo=m;else hi=m}
  const x=readFrame(a[lo]),y=readFrame(a[hi]),u=clamp((t-x.t)/max(.000001,y.t-x.t));
- return {x,y,u}
+ return {x,y,u,hi}
 }
-function mixPose(a,b,u){
- if(!b||a.token!==b.token||abs(a.x-b.x)+abs(a.z-b.z)>9)return a;
- const v={...a,x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u),z:lerp(a.z,b.z,u),a:a.a+wrap(b.a-a.a)*u};
- if('pitch'in a){v.pitch=a.pitch+wrap(b.pitch-a.pitch)*u;v.bank=a.bank+wrap(b.bank-a.bank)*u}
- else{v.b=lerp(a.b,b.b,u);v.c=lerp(a.c,b.c,u)}
+// Hold only an actual relocation or recycled vehicle. Use elapsed tape
+// time, including when the archive is thinned on a long run.
+const filmBodies=[],filmWrecks=[],frameIndices=new WeakMap();
+function replayIndex(frame,kind,key){
+ let index=frameIndices.get(frame);
+ if(!index){index={};frameIndices.set(frame,index)}
+ if(!index[kind]){
+  const lookup=index[kind]=new Map();
+  for(const o of frame[kind])lookup.set(o[key],o)
+ }
+ return index[kind]
+}
+let warming=false;
+function warmReplay(hi){
+ if(warming||film.paused||film.drag!==null||document.hidden)return;
+ const tape=feed.tape;
+ // Decode at most one frame per idle callback, keeping the render path
+ // bounded and the cache small even when the user scrubs back and forth.
+ for(let i=hi+1;i<=hi+4;i++){
+  const f=tape[i];if(!f?.data)break;
+  if(reel.cache.has(f))continue;
+  warming=true;
+  const warm=()=>{
+   warming=false;
+   if(mode==='replay'&&tape===feed.tape&&!film.paused&&film.drag===null&&
+      f.t>feed.position&&f.t-feed.position<2)readFrame(f)
+  };
+  if(typeof requestIdleCallback==='function')requestIdleCallback(warm,{timeout:48});
+  else setTimeout(warm,0);
+  break
+ }
+}
+function mixPose(a,b,u,dt){
+ if(!b||a.token!==b.token||a.cut!==b.cut||b.life>a.life+.01)return a;
+ const dx=b.x-a.x,dz=b.z-a.z;
+ if(dx*dx+dz*dz>(2.1+dt*107)**2)return a;
+ if(u<=0)return a;
+ if(u>=1)return b;
+ const v={...a,x:a.x+dx*u,y:lerp(a.y,b.y,u),z:a.z+dz*u,a:a.a+wrap(b.a-a.a)*u};
+ if('pitch'in a){
+  // Correct the linear chord using the recorded velocities. Respect
+  // sudden impacts with a bounded correction, never a guessed trajectory.
+  if(dt>0&&dt<.5&&Number.isFinite(a.vx+a.vz+b.vx+b.vz)){
+   const w=u*(1-u),q=1-u;
+   const x=w*((a.vx*dt-dx)*q+(dx-b.vx*dt)*u);
+   const z=w*((a.vz*dt-dz)*q+(dz-b.vz*dt)*u);
+   if(x*x+z*z<.38){v.x+=x;v.z+=z}
+  }
+  v.pitch=a.pitch+wrap(b.pitch-a.pitch)*u;v.bank=a.bank+wrap(b.bank-a.bank)*u;
+  v.stun=lerp(a.stun||0,b.stun||0,u);v.fire=lerp(a.fire||0,b.fire||0,u)
+ }else{v.b=lerp(a.b,b.b,u);v.c=lerp(a.c,b.c,u)}
  return v
 }
 // The operator follows the tape clock, not the frame rate. A delayed pan,
  // correction and a small hand on the zoom give each replay the same camera path.
 function airSubject(t){
  const {x,y,u}=sampleTape(clamp(t,feed.first,feed.end));
- return mixPose(x.hero,y.hero,u)
+ return mixPose(x.hero,y.hero,u,y.t-x.t)
 }
 function airCamera(p,t){
  cam.rollAngle=0;cam.groundLens=false;
@@ -9182,7 +9297,8 @@ function dashCamera(p,m,v,o,t,rear){
 
 function flightDraw(){
  const t=feed.position,pair=sampleTape(t),{x:a,y:b}=pair,u=pair.u;
- const f=u>=.99999?b:a,p=mixPose(a.hero,b.hero,u);
+ const f=u>=.99999?b:a,gap=b.t-a.t,p=mixPose(a.hero,b.hero,u,gap);
+ if(mode==='replay')warmReplay(pair.hi);
  const stamp=age;age=lerp(a.age,b.age,u);
  const place=(m,o,c)=>{
   m.show=true;restoreSkin(m,o.skin);
@@ -9196,7 +9312,7 @@ function flightDraw(){
  else if(shot.key==='chase')h=playbackChase(p,t);
  else if(shot.key==='street')h=streetCamera(p,t);
  else{
-  const car=cars[shot.i],o=sourcePose(f,shot.i,shot.token),s=f===b?o:mixPose(o,sourcePose(b,shot.i,shot.token),u);
+  const car=cars[shot.i],o=sourcePose(f,shot.i,shot.token),s=f===b?o:mixPose(o,sourcePose(b,shot.i,shot.token),u,gap);
   const carrier=o.uid?{}:car.model;
   if(o.uid)placeChassis(carrier,s.x,s.y,s.z,s.a,s.pitch,s.bank,car.center,s.air);
   else place(carrier,s,car.center);
@@ -9204,21 +9320,25 @@ function flightDraw(){
  }
  cameraFrame();visibleScene();placeTags(!cam.groundLens||shot.key==="chase",t);
  place(heroCar,p,.69);
- const bodies=[];
+ const bodies=filmBodies;bodies.length=0;
  for(let i=0;i<cars.length;i++){
   const v=cars[i],m=v.model,o=f.traffic[i];m.show=false;if(!o)continue;
-  const s=f===b?o:mixPose(o,b.traffic[i],u);
+  const s=f===b?o:mixPose(o,b.traffic[i],u,gap);
   if(i!==shot.i&&dist(s,p)>93&&dist(s,cam)>67)continue;
   if(i===shot.i&&shot.token===s.token){m.show=true;continue}
   place(m,s,v.center);
   bodies.push({...s,id:v.id,cop:v.cop,w:v.w,L:v.L,lights:v.lights,bar:v.bar,model:m,live:true})
  }
- const oldWrecks=f.sites.map(w=>f===b?w:mixPose(w,b.sites.find(v=>v.uid===w.uid),u));
+ const oldWrecks=filmWrecks;oldWrecks.length=0;
+ for(const w of f.sites){
+  if((w.x-p.x)**2+(w.z-p.z)**2>125**2)continue;
+  oldWrecks.push(f===b?w:mixPose(w,replayIndex(b,'sites','uid').get(w.uid),u,gap))
+ }
  showWrecks(p,oldWrecks,true);showTraces(p,t);
  for(const w of oldWrecks)bodies.push({...w,id:w.uid,live:true});
  for(let i=0;i<scrap.length;i++){
   let m=scrap[i].model,s=f.pieces[i];m.show=!!s;if(!s)continue;
-  if(f!==b)s=mixPose(s,b.pieces[i],u);pose(m,s.x,s.y-max(0,.29-s.life)*1.75,s.z,s.a,s.b,s.c)
+  if(f!==b)s=mixPose(s,b.pieces[i],u,gap);pose(m,s.x,s.y-max(0,.29-s.life)*1.75,s.z,s.a,s.b,s.c)
  }
  for(const [i,g] of gates.entries()){
   const s=f.roadblocks[i];g.model.show=!!s;
@@ -9505,23 +9625,50 @@ window.addEventListener('keyup',e=>{keys.delete(codeMap[e.code]);updatePads()});
 window.addEventListener('blur',()=>{release();pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('resize',()=>{resize();if(mode==="map")previousMode="";if(innerHeight>innerWidth)pause();refresh=true});
-let prev=0,lastPaint=-100,slow=0,refresh=true,previousMode='',squint=0;
+let prev=null,lastPaint=-100,refresh=true,previousMode='';
+// Accumulate fractional deadlines so 45 on a 60 Hz display is three
+// presentations every four refreshes. Never skip a simulation or input tick.
+function frameDue(now){
+ const c=cadence,period=1000/c.cap;
+ if(c.mode!==mode||now<c.window||now-c.deadline>300){
+  c.mode=mode;c.deadline=now;c.window=now;c.painted=0;c.good=0
+ }
+ if(now+.7<c.deadline)return false;
+ c.deadline+=(1+floor((now+.7-c.deadline)/period))*period;
+ return true
+}
+function tuneGraphics(now){
+ const c=cadence,elapsed=now-c.window;
+ c.painted++;
+ if(elapsed<1040)return;
+ const delivered=(c.painted-1)*1000/elapsed,old=quality;
+ // Use a whole window to avoid penalising an intentional skipped refresh.
+ if(delivered<c.cap*.89){quality=max(.62,quality-.095);c.good=0}
+ else if(delivered>=c.cap*.975){
+  if(++c.good>=6){quality=min(1,quality+.06);c.good=0}
+ }else c.good=0;
+ c.window=now;c.painted=1;
+ if(abs(quality-old)>.0001)engine.resize()
+}
+document.addEventListener('visibilitychange',()=>{prev=null;cadence.mode='';refresh=true});
 function loop(now){
- const dt=min(.095,((now-prev)||16.67)*.001);prev=now;age+=dt;
+ const dt=prev===null?0:min(.095,max(0,(now-prev)*.001));prev=now;age+=dt;
  if(mode==='map'){
   if(refresh){paintCityMap();refresh=false}
   requestAnimationFrame(loop);return
  }
  advanceTape(dt);
  if(mode==='play'){
- focusTime=max(0,focusTime-dt);
- let left=dt*(focusTime>0?1-.31*sin(PI*focusTime/.56):1);while(left>.00001){let h=min(1/90,left);step(h);left-=h}
- if(time>1.4){slow=dt>.031?slow+1:max(0,slow-1);squint=dt<.019?squint+1:0;
- if(slow>9&&quality>.62){quality=max(.62,quality-.12);engine.resize();slow=0}
- if(squint>150&&quality<1){quality=min(1,quality+.09);engine.resize();squint=0}}
+  focusTime=max(0,focusTime-dt);
+  let left=dt*(focusTime>0?1-.31*sin(PI*focusTime/.56):1);
+  while(left>.00001&&mode==='play'){let h=min(1/90,left);step(h);left-=h}
  }
- if(refresh||mode==='replay'||mode!==previousMode||mode==='edit'&&todo.length||mode==='play'||mode==='home'&&now-lastPaint>=48){
- draw();mix();lastPaint=now;previousMode=mode;refresh=false
+ const running=mode==='play'||mode==='replay'&&!film.paused&&film.drag===null;
+ if(!running)cadence.mode='';
+ const due=running&&frameDue(now);
+ if(refresh||due||mode!==previousMode||mode==='edit'&&todo.length||mode==='home'&&now-lastPaint>=48){
+  if(due)tuneGraphics(now);
+  draw();mix();lastPaint=now;previousMode=mode;refresh=false
  }
  requestAnimationFrame(loop)
 }
